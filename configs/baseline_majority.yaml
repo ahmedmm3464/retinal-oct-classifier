@@ -1,0 +1,27 @@
+experiment_name: baseline_majority
+seed: 42
+class_names: [CNV, DME, DRUSEN, NORMAL]
+
+dataset:
+  kaggle_id: paultimothymooney/kermany2018
+  raw_dir: data/raw
+  image_dir: "data/raw/OCT2017"
+
+split:
+  seed: 42
+  n_folds: 20
+  val_folds: 3
+  test_folds: 3
+  splits_csv: data/splits.csv
+
+preprocessing:
+  image_size: 224
+  mode: rescale
+
+imbalance:
+  method: none
+
+model:
+  name: majority
+
+log_csv: experiments/experiment_log.csv
