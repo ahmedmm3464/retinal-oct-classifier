@@ -5,7 +5,7 @@ dataset:
   image_dir: "data/raw/OCT2017"
   # You can change it to your own path if you want to run it on colab
   image_dir_colab: "/content/OCT2017 " # My colab only (Ahmed Elgamasy).
-  environment: colab # Local or colab
+  environment: colab # Local or colab.
    
 split:
   seed: 42
