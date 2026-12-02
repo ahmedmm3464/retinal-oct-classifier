@@ -258,7 +258,12 @@ def make_dataset(table, config, training):
     mode = config["preprocessing"]["mode"]
     if training:
         table = table.sample(frac=1, random_state=seed)
-    root = Path(config["dataset"]["image_dir"])
+    dataset_config = config["dataset"]
+
+    if dataset_config.get("environment") == "colab":
+        root = Path(dataset_config["image_dir_colab"])
+    else:
+        root = Path(dataset_config["image_dir"])
     paths = [str(root / path) for path in table["filepath"]]
     indices = [names.index(label) for label in table["label"]]
     labels = tf.one_hot(indices, len(names))
@@ -326,18 +331,13 @@ def prepare_splits(config):
 
     dataset = config["dataset"]
 
-    colab_dir = dataset.get("image_dir_colab")
-    local_dir = dataset["image_dir"]
-
-    if colab_dir and Path(colab_dir).exists():
-        image_dir = Path(colab_dir)
-        print(f"Running on Colab: {image_dir}")
+    if dataset.get("environment") == "colab":
+        image_dir = Path(dataset["image_dir_colab"])
     else:
-        image_dir = Path(local_dir)
-        print(f"Running locally: {image_dir}")
+        image_dir = Path(dataset["image_dir"])
 
-    if not image_dir.exists():
-        raise FileNotFoundError(f"Dataset directory not found: {image_dir}")
+    if not image_dir.is_dir():
+        raise FileNotFoundError(f"Dataset directory not found: {image_dir!r}")
 
     settings = config["split"]
 
