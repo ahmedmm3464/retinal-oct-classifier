@@ -318,22 +318,50 @@ def print_original_overlap(table):
     print("...also in original train:", len(train_ids & test_ids))
 
 
+
+from pathlib import Path
+
 def prepare_splits(config):
     """Audit, clean and split the raw images, then save splits.csv."""
-    image_dir = config["dataset"]["image_dir"]
+
+    dataset = config["dataset"]
+
+    colab_dir = dataset.get("image_dir_colab")
+    local_dir = dataset["image_dir"]
+
+    if colab_dir and Path(colab_dir).exists():
+        image_dir = Path(colab_dir)
+        print(f"Running on Colab: {image_dir}")
+    else:
+        image_dir = Path(local_dir)
+        print(f"Running locally: {image_dir}")
+
+    if not image_dir.exists():
+        raise FileNotFoundError(f"Dataset directory not found: {image_dir}")
+
     settings = config["split"]
+
     table = build_image_table(image_dir)
     print_class_summary(table)
     print_original_overlap(table)
+
     table = add_image_info(table, image_dir)
     print_quality_summary(table)
+
     table = clean_table(table)
     print_class_summary(table)
+
     table = assign_splits(
-        table, settings["n_folds"], settings["val_folds"],
-        settings["test_folds"], settings["seed"])
+        table,
+        settings["n_folds"],
+        settings["val_folds"],
+        settings["test_folds"],
+        settings["seed"]
+    )
+
     check_no_patient_overlap(table)
     print_split_summary(table)
+
     save_splits(table, settings["splits_csv"])
     print("Saved", settings["splits_csv"])
 
