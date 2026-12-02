@@ -41,4 +41,4 @@ augmentation:
 hardware:
   device: auto          # auto, cpu, gpu
   memory_growth: true
-  mixed_precision: false
+  mixed_precision: false 
