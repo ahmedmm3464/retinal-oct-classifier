@@ -5,18 +5,18 @@ dataset:
   image_dir: "data/raw/OCT2017"
   # You can change it to your own path if you want to run it on colab
   image_dir_colab: "/content/OCT2017 " # My colab only (Ahmed Elgamasy).
-  environment: colab # Local or colab. 
+  environment: Local # Local or colab. 
    
 split:
   seed: 42
   n_folds: 20
   val_folds: 3
   test_folds: 3
-  splits_csv: data/splits.csv
+  splits_csv: data/splits.csvGet-ChildItem -Path . -Filter splits.csv -Recurse
 
 preprocessing:
   image_size: 224
-  mode: resnet50  # none, rescale, vgg16 or resnet50
+  mode: rescale  # none, rescale, vgg16 or resnet50
 
 seed: 42
 class_names: [CNV, DME, DRUSEN, NORMAL]
@@ -34,11 +34,11 @@ pipeline:
   shuffle_buffer: 2048
 
 augmentation:
-  enabled: True
+  enabled: False
   horizontal_flip: False
   rotation: 0.03  # fraction of a full circle, about ±11 degrees
   zoom: 0.1       # up to 10% in or out
 hardware:
   device: auto          # auto, cpu, gpu
   memory_growth: true
-  mixed_precision: True 
+  mixed_precision: false 

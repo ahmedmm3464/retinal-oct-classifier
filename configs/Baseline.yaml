@@ -1,0 +1,61 @@
+
+seed: 42
+class_names: [CNV, DME, DRUSEN, NORMAL]
+
+
+dataset:
+  kaggle_id: paultimothymooney/kermany2018
+  environments:
+    local:
+      image_dir: "data/raw/OCT2017 "
+    colab:
+      image_dir: "/content/OCT2017 "
+  active_environment: local # You can change it to your own path if you want to run it on colab , make sure to change the active_environment to colab if you want to run it on colab
+
+
+split:
+  seed: 42
+  n_folds: 20
+  val_folds: 3
+  test_folds: 3
+  splits_csv: data/splits.csv
+
+data:
+  image_size: 224
+  preprocessing: rescale
+
+  train_fraction: 1.0
+  val_fraction: 1.0
+
+  cache: true
+  shuffle_buffer: 2048
+
+  augmentation:
+    enabled: false
+
+models:
+
+  majority:
+    enabled: true
+    imbalance: none
+
+  logistic_regression:
+    enabled: true
+    downscale_size: 64
+    imbalance: class_weights
+
+    batch_size: 32
+
+    training:
+      epochs: 10
+      learning_rate: 0.001
+      patience: 3
+
+outputs:
+  model_dir:
+    local: models
+    colab: /content/models
+
+  log_csv:
+    local: experiment Engineer TODO (Save it in csv file in experiments folder
+    colab: experiment Engineer TODO (Save it in csv file in experiments folder

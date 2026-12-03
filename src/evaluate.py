@@ -29,6 +29,7 @@ def _to_class_indices(y, class_names=None) :
             raise ValueError(f"Unknown label {exc.args[0]!r} not in {class_names}") from exc
     return arr.astype(np.int64)
 
+
 def evaluate_predictions(y_true, y_pred, class_names):
     y_true_idx  = _to_class_indices(y_true ,class_names )
     y_pred_idx = _to_class_indices(y_pred , class_names)
