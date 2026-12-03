@@ -16,7 +16,7 @@ split:
 
 preprocessing:
   image_size: 224
-  mode: rescale  # none, rescale, vgg16 or resnet50
+  mode: resnet50  # none, rescale, vgg16 or resnet50
 
 seed: 42
 class_names: [CNV, DME, DRUSEN, NORMAL]
