@@ -34,11 +34,11 @@ pipeline:
   shuffle_buffer: 2048
 
 augmentation:
-  enabled: False
-  horizontal_flip: true
+  enabled: True
+  horizontal_flip: False
   rotation: 0.03  # fraction of a full circle, about ±11 degrees
   zoom: 0.1       # up to 10% in or out
 hardware:
   device: auto          # auto, cpu, gpu
   memory_growth: true
-  mixed_precision: false 
+  mixed_precision: True 
