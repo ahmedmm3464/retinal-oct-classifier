@@ -1,0 +1,77 @@
+experiment_name: baseline_simple_cnn
+seed: 42
+
+class_names: [CNV, DME, DRUSEN, NORMAL]
+dataset:
+  kaggle_id: paultimothymooney/kermany2018
+
+  raw_dir:
+    local: data/raw
+    colab: /content/data/raw
+
+  image_dir:
+    local: "data/raw/OCT2017"
+    colab: "/content/OCT2017 " # Put your own colab path 
+
+  active_environment: local  # local or colab
+
+split:
+  seed: 42
+  n_folds: 20
+  val_folds: 3
+  test_folds: 3
+
+  splits_csv:
+    local: data/splits.csv
+    colab: /content/data/splits.csv
+
+
+
+preprocessing:
+  image_size: 224
+  mode: rescale
+
+
+subset:
+  train_fraction: 1.0
+  val_fraction: 1.0
+
+
+imbalance:
+  method: class_weights
+
+
+pipeline:
+  batch_size: 32
+  cache: true
+  shuffle_buffer: 2048
+
+augmentation:
+  enabled: false
+  horizontal_flip: false
+  rotation: 0.0
+  zoom: 0.0
+
+model:
+  name: simple_cnn
+  dropout_rate: 0.3
+
+training:
+  epochs: 1
+  learning_rate: 0.001
+
+  early_stopping:
+    enabled: true
+    monitor: val_loss
+    patience: 5
+    restore_best_weights: true
+
+
+outputs:
+  model_dir:
+    local: models
+    colab: /content/models
+
+  log_csv:
+    local: experiment Engineer TODO (Save it in csv file in experiments folder
+    colab: experiment Engineer TODO (Save it in csv file in experiments folder

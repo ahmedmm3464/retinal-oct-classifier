@@ -248,6 +248,13 @@ def augment_batch(images, layers):
         images = layer(images, training=True)
     return images
 
+def resolve_path(value, environment):
+    """Return a string path whether the config entry is a str or {env: path} dict."""
+    if isinstance(value, dict):
+        normalized = {k.lower(): v for k, v in value.items()}
+        return normalized[environment.lower()]
+    return value
+
 
 def make_dataset(table, config, training):
     """Build a batched tf.data pipeline of (images, one-hot labels)."""
@@ -260,10 +267,14 @@ def make_dataset(table, config, training):
         table = table.sample(frac=1, random_state=seed)
     dataset_config = config["dataset"]
 
-    if dataset_config.get("environment") == "colab":
+    env = dataset_config.get("environment", "Local").lower()
+    if isinstance(dataset_config["image_dir"], dict):
+        root = Path(resolve_path(dataset_config["image_dir"], env))
+    elif env == "colab":
         root = Path(dataset_config["image_dir_colab"])
     else:
         root = Path(dataset_config["image_dir"])
+
     paths = [str(root / path) for path in table["filepath"]]
     indices = [names.index(label) for label in table["label"]]
     labels = tf.one_hot(indices, len(names))
@@ -286,13 +297,18 @@ def make_dataset(table, config, training):
         num_parallel_calls=tf.data.AUTOTUNE)
     return dataset.prefetch(tf.data.AUTOTUNE)
 
-
 def get_datasets(config):
     """Return train_ds, val_ds, test_ds, class_names and class_weights."""
     seed = config["seed"]
     names = config["class_names"]
     tf.keras.utils.set_random_seed(seed)
-    table = load_splits(config["split"]["splits_csv"])
+
+    splits_path = config["split"]["splits_csv"]
+    if isinstance(splits_path, dict):
+        env = config["dataset"].get("environment", "Local").lower()
+        splits_path = {k.lower(): v for k, v in splits_path.items()}[env]
+
+    table = load_splits(splits_path)
     train = table[table["split"] == "train"]
     val = table[table["split"] == "val"]
     test = table[table["split"] == "test"]
@@ -313,7 +329,6 @@ def get_datasets(config):
     test_ds = make_dataset(test, config, training=False)
     return train_ds, val_ds, test_ds, names, class_weights
 
-
 def print_original_overlap(table):
     """Show how many original test patients are also in the original train."""
     folder = table["relpath"].str.split("/").str[0]
@@ -324,14 +339,14 @@ def print_original_overlap(table):
 
 
 
-from pathlib import Path
 
 def prepare_splits(config):
     """Audit, clean and split the raw images, then save splits.csv."""
 
     dataset = config["dataset"]
+    environment = dataset.get("environment", "Local").lower()
 
-    if dataset.get("environment") == "colab":
+    if environment == "colab":
         image_dir = Path(dataset["image_dir_colab"])
     else:
         image_dir = Path(dataset["image_dir"])
@@ -340,8 +355,12 @@ def prepare_splits(config):
         raise FileNotFoundError(f"Dataset directory not found: {image_dir!r}")
 
     settings = config["split"]
+    splits_path = settings["splits_csv"]
 
-    table = build_image_table(image_dir)
+    if isinstance(splits_path, dict):
+        splits_path = splits_path[environment]
+
+    table = build_image_table((image_dir))
     print_class_summary(table)
     print_original_overlap(table)
 
@@ -362,9 +381,8 @@ def prepare_splits(config):
     check_no_patient_overlap(table)
     print_split_summary(table)
 
-    save_splits(table, settings["splits_csv"])
-    print("Saved", settings["splits_csv"])
-
+    save_splits(table, splits_path)
+    print("Saved", splits_path)
 
 def main():
     """Read the config file and create splits.csv."""
