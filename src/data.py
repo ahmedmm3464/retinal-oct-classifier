@@ -168,15 +168,16 @@ def load_splits(path):
     check_no_patient_overlap(table)
     return table
 
-
 def load_image(path, image_size):
-    """Read an image as a grayscale uint8 tensor (size, size, 1)."""
+    """Read an image as a grayscale uint8 tensor."""
     raw = tf.io.read_file(path)
     image = tf.io.decode_image(raw, channels=3, expand_animations=False)
     image = tf.image.rgb_to_grayscale(image)
-    image = tf.image.resize(image, (image_size, image_size), antialias=True)
+
+    image = tf.image.resize(image, image_size, antialias=True)
     image = tf.cast(tf.round(image), tf.uint8)
-    image.set_shape((image_size, image_size, 1))
+    image.set_shape((*image_size, 1))
+
     return image
 
 
@@ -261,7 +262,7 @@ def make_dataset(table, config, training):
     seed = config["seed"]
     names = config["class_names"]
     settings = config["pipeline"]
-    size = config["preprocessing"]["image_size"]
+    size = tuple(config["preprocessing"]["image_size"][:2])
     mode = config["preprocessing"]["mode"]
     if training:
         table = table.sample(frac=1, random_state=seed)

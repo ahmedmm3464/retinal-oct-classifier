@@ -28,7 +28,7 @@ split:
 
 
 preprocessing:
-  image_size: 224
+  image_size: [224, 224, 3]
   mode: rescale
 
 

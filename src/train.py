@@ -7,6 +7,8 @@ from src.models import (
     build_logistic_regression,
     build_simple_cnn,
     predict_constant,
+    build_ResNet50_finetune,
+    build_resnet50_classifier
 )
 from src.data import load_splits, get_datasets
 from src.evaluate import (
@@ -22,15 +24,12 @@ def load_config(data_path, model_path):
     with open(model_path, "r", encoding="utf-8") as f:
         model_config = yaml.safe_load(f)
 
-    # Merge model configuration without replacing
-    # entire shared configuration sections.
     for key, value in model_config.items():
         if isinstance(value, dict) and isinstance(config.get(key), dict):
             config[key].update(value)
         else:
             config[key] = value
 
-    # Resolve environment-specific paths.
     environment = config["dataset"]["environment"].lower()
 
     if environment == "local":
@@ -59,7 +58,6 @@ def load_config(data_path, model_path):
     config["split"]["splits_csv"] = splits_csv
 
     return config
-
 
 
 def run_majority_baseline(config):
@@ -91,10 +89,10 @@ def run_logistic_regression(config):
     train_ds, val_ds, _, class_names, class_weights = get_datasets(config)
 
     model_config = config["models"]["logistic_regression"]
-    size = config["preprocessing"]["image_size"]
-
+    image_size = config["preprocessing"]["image_size"]
+    input_shape = tuple(image_size)
     model = build_logistic_regression(
-        input_shape=(size, size, 3),
+        input_shape=input_shape,
         num_classes=len(class_names)
     )
 
@@ -140,10 +138,10 @@ def run_simple_cnn(config):
 
     model_config = config["model"]
     training_config = config["training"]
-    size = config["preprocessing"]["image_size"]
+    input_shape = config["preprocessing"]["image_size"]
 
     model = build_simple_cnn(
-        input_shape=(size, size, 3),
+        input_shape=input_shape,
         num_classes=len(class_names),
         dropout_rate=model_config["dropout_rate"]
     )
@@ -199,17 +197,146 @@ def run_simple_cnn(config):
 
     return model, metrics
 
+def run_resnet50_classifier(config):
+    train_ds, val_ds, _, class_names, class_weights = get_datasets(config)
+    model_config = config["model"]
+    training_config = config["training"]
+    input_shape = tuple(config["preprocessing"]["image_size"])
+    model = build_resnet50_classifier(input_shape=input_shape ,
+                                      num_classes=model_config["num_classes"],
+                                      dropout_rate=model_config["dropout_rate"])
+    
+    model.compile(
+    optimizer=tf.keras.optimizers.Adam(learning_rate=training_config["learning_rate"]),
+                                       loss="categorical_crossentropy",metrics=["accuracy"])
+    
+    callbacks = []
+    early_stopping = config["early_stopping"]
+    if early_stopping["enabled"]:
+            callbacks.append(
+                tf.keras.callbacks.EarlyStopping(
+                    monitor=early_stopping["monitor"],
+                    patience=early_stopping["patience"],
+                    restore_best_weights=early_stopping["restore_best_weights"]
+                )
+            )
+    model.summary()
+    fit_kwargs = {
+            "validation_data": val_ds,
+            "epochs": training_config["epochs"],
+            "callbacks": callbacks
+        }
+    
+    if config["imbalance"]["method"] == "class_weights":
+            fit_kwargs["class_weight"] = class_weights
+    
+    history = model.fit(train_ds,**fit_kwargs)
+    metrics = evaluate_tf_model(model,val_ds,class_names)
+    print(
+            f"Resnet50 -> "
+            f"Acc: {metrics['accuracy']:.4f} | "
+            f"Balanced Acc: {metrics['balanced_accuracy']:.4f} | "
+            f"Macro F1: {metrics['macro_f1']:.4f}"
+        )
+    
+    return model, history, metrics
+        
+def run_resnet50_finetune(config):
+    train_ds, val_ds, _, class_names, class_weights = get_datasets(config)
+    model_config = config["model"]
+    training_config = config["training"]
+    input_shape = tuple(config["preprocessing"]["image_size"])
+    base_model = tf.keras.applications.ResNet50(
+        weights="imagenet",
+        include_top=False,
+        input_shape=input_shape
+    )
+
+    model = build_ResNet50_finetune(
+        base_model=base_model,
+        input_shape=input_shape,
+        num_classes=model_config["num_classes"],
+        num_unfreez_layer=model_config["unfreeze_layers"],
+        dropout_rate=model_config["dropout_rate"]
+    )
+
+    model.compile(optimizer=tf.keras.optimizers.Adam(learning_rate=training_config["learning_rate"]),
+                                                     loss="categorical_crossentropy",
+                                                     metrics=["accuracy"]
+                                                     )
+
+    callbacks = []
+    early_stopping = config["early_stopping"]
+
+    if early_stopping["enabled"]:
+        callbacks.append(
+            tf.keras.callbacks.EarlyStopping(
+                monitor=early_stopping["monitor"],
+                patience=early_stopping["patience"],
+                restore_best_weights=early_stopping["restore_best_weights"]
+            )
+        )
+        
+    model.summary()
+    fit_kwargs = {
+        "validation_data": val_ds,
+        "epochs": training_config["epochs"],
+        "callbacks": callbacks
+    }
+    if config["imbalance"]["method"] == "class_weights":
+        fit_kwargs["class_weight"] = class_weights
+
+    history = model.fit(train_ds, **fit_kwargs)
+    metrics = evaluate_tf_model( model,val_ds,class_names)
+
+    print(
+        f"ResNet50 Fine-tuning -> "
+        f"Acc: {metrics['accuracy']:.4f} | "
+        f"Balanced Acc: {metrics['balanced_accuracy']:.4f} | "
+        f"Macro F1: {metrics['macro_f1']:.4f}"
+    )
+
+    return model, history, metrics
 
 if __name__ == "__main__":
-    config = load_config(
+
+    # Load Baseline Config
+    baseline_config = load_config(
         data_path="configs/data.yaml",
         model_path="configs/Baseline.yaml"
     )
 
-    configure_device(config)
+    # 1. Majority Baseline
+    majority_metrics = run_majority_baseline(baseline_config)
 
-    baseline_config = config["models"]
-    if baseline_config["majority"]["enabled"]:
-        majority_metrics = run_majority_baseline(config)
-    if baseline_config["logistic_regression"]["enabled"]:
-        logistic_model, logistic_metrics = run_logistic_regression(config)
+    # 2. Logistic Regression
+    logistic_config = load_config(
+        data_path="configs/data.yaml",
+        model_path="configs/Baseline.yaml"
+    )
+    logistic_model, logistic_metrics = run_logistic_regression(logistic_config)
+
+    # 3. Simple CNN
+    simple_cnn_config = load_config(
+        data_path="configs/data.yaml",
+        model_path="configs/SimpleCNN.yaml"
+    )
+    simple_cnn_model, simple_cnn_metrics = run_simple_cnn(simple_cnn_config)
+
+    # 4. ResNet50 Classifier
+    classifier_config = load_config(
+        data_path="configs/data.yaml",
+        model_path="configs/_Resnet50.yaml"
+    )
+    classifier_model, classifier_history, classifier_metrics = (
+        run_resnet50_classifier(classifier_config)
+    )
+
+    # 5. ResNet50 Fine-tuning
+    finetune_config = load_config(
+        data_path="configs/data.yaml",
+        model_path="configs/resnet50_finetune.yaml"
+    )
+    finetune_model, finetune_history, finetune_metrics = (
+        run_resnet50_finetune(finetune_config)
+    )
