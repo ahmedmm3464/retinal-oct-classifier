@@ -12,11 +12,11 @@ split:
   n_folds: 20
   val_folds: 3
   test_folds: 3
-  splits_csv: data/splits.csvGet-ChildItem -Path . -Filter splits.csv -Recurse
+  splits_csv: data/splits.csv
 
 preprocessing:
-  image_size: 224
-  mode: rescale  # none, rescale, vgg16 or resnet50
+  image_size: [224, 224, 3]
+  mode: resnet50  # none, rescale, resnet50, vgg16
 
 seed: 42
 class_names: [CNV, DME, DRUSEN, NORMAL]

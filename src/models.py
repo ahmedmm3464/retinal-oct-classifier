@@ -4,10 +4,8 @@ import pandas as pd
 import tensorflow as tf
 from src.data import load_splits
 from src.data import get_datasets
-
-
-import numpy as np
-import tensorflow as tf
+from tensorflow import keras
+from tensorflow.keras.applications import ResNet50
 
 
 def find_majority_class(labels):
@@ -81,8 +79,6 @@ def build_simple_cnn(input_shape,num_classes,dropout_rate=0.3):
     model = tf.keras.Sequential(
         [
             tf.keras.Input(shape=input_shape),
-
-            # Block 1
             tf.keras.layers.Conv2D(
                 32,
                 kernel_size=3,
@@ -90,8 +86,6 @@ def build_simple_cnn(input_shape,num_classes,dropout_rate=0.3):
                 activation="relu"
             ),
             tf.keras.layers.MaxPooling2D(pool_size=2),
-
-            # Block 2
             tf.keras.layers.Conv2D(
                 64,
                 kernel_size=3,
@@ -99,8 +93,6 @@ def build_simple_cnn(input_shape,num_classes,dropout_rate=0.3):
                 activation="relu"
             ),
             tf.keras.layers.MaxPooling2D(pool_size=2),
-
-            # Block 3
             tf.keras.layers.Conv2D(
                 128,
                 kernel_size=3,
@@ -108,8 +100,6 @@ def build_simple_cnn(input_shape,num_classes,dropout_rate=0.3):
                 activation="relu"
             ),
             tf.keras.layers.MaxPooling2D(pool_size=2),
-
-            # Classification Head
             tf.keras.layers.GlobalAveragePooling2D(),
 
             tf.keras.layers.Dense(
@@ -118,13 +108,59 @@ def build_simple_cnn(input_shape,num_classes,dropout_rate=0.3):
             ),
 
             tf.keras.layers.Dropout(dropout_rate),
-
             tf.keras.layers.Dense(
                 num_classes,
                 activation="softmax"
             ),
         ],
         name="simple_cnn"
+    )
+
+    return model
+
+def build_classifier_head(base_model , input_shape , num_classes,dropout_rate=0.3):
+    inputs = keras.Input(shape = input_shape) 
+    x = base_model(inputs, training=False)
+    x = keras.layers.GlobalAveragePooling2D()(x)
+    x = keras.layers.Dense(256, activation="relu")(x)
+    x = keras.layers.Dropout(dropout_rate)(x)
+    
+    outputs = keras.layers.Dense(
+        num_classes,
+        activation="softmax",
+        dtype="float32"
+    )(x)
+    return keras.Model(inputs, outputs)
+
+
+def build_resnet50_classifier(input_shape,num_classes,dropout_rate=0.3):
+    
+    base_model = keras.applications.ResNet50(
+        weights='imagenet',
+        input_shape=input_shape,
+        include_top=False
+    )
+    base_model.trainable = False
+    
+    model = build_classifier_head(
+    base_model,
+    input_shape = input_shape,
+    num_classes = num_classes,
+    dropout_rate = dropout_rate
+    )
+    
+    return model
+
+def build_ResNet50_finetune(base_model,input_shape,num_classes,num_unfreez_layer = 1,dropout_rate=0.3):
+    base_model.trainable = True
+    for layer in base_model.layers[:-num_unfreez_layer]:
+        layer.trainable = False
+        
+    model = build_classifier_head(
+        base_model,
+        input_shape=input_shape,
+        num_classes=num_classes,
+        dropout_rate=dropout_rate
     )
 
     return model

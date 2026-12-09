@@ -9,7 +9,7 @@ dataset:
     local:
       image_dir: "data/raw/OCT2017 "
     colab:
-      image_dir: "/content/OCT2017 "
+      image_dir: "/content/OCT2017 " # Note : this is my Colab dir you can change it to your own path .
   active_environment: local # You can change it to your own path if you want to run it on colab , make sure to change the active_environment to colab if you want to run it on colab
 
 
@@ -47,7 +47,7 @@ models:
     batch_size: 32
 
     training:
-      epochs: 10
+      epochs: 1
       learning_rate: 0.001
       patience: 3
 
