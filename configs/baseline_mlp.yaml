@@ -5,7 +5,7 @@ class_names: [CNV, DME, DRUSEN, NORMAL]
 dataset:
   kaggle_id: paultimothymooney/kermany2018
   raw_dir: data/raw
-  image_dir: "data/raw/OCT2017 "
+  image_dir: 'A:\SWE\OCT2017'
 
 split:
   seed: 42
@@ -48,4 +48,3 @@ training:
   patience: 3
 
 output_dir: models
-log_csv: experiments/experiment_log.csv

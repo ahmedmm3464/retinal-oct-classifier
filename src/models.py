@@ -69,32 +69,41 @@ def build_logistic_regression(input_shape,num_classes,l2_reg=1e-4):
 
     return model
 
-def build_simple_cnn(input_shape,num_classes,dropout_rate=0.3):
+def build_simple_cnn(
+    input_shape, num_classes, dropout_rate=0.3, filters=(32, 64, 128)
+):
     if num_classes < 2:
         raise ValueError("num_classes must be at least 2")
 
     if not 0 <= dropout_rate < 1:
         raise ValueError("dropout_rate must be between 0 and 1")
 
+    if (
+        not isinstance(filters, (list, tuple))
+        or len(filters) != 3
+        or any(not isinstance(value, int) or value < 1 for value in filters)
+    ):
+        raise ValueError("filters must contain three positive integers")
+
     model = tf.keras.Sequential(
         [
             tf.keras.Input(shape=input_shape),
             tf.keras.layers.Conv2D(
-                32,
+                filters[0],
                 kernel_size=3,
                 padding="same",
                 activation="relu"
             ),
             tf.keras.layers.MaxPooling2D(pool_size=2),
             tf.keras.layers.Conv2D(
-                64,
+                filters[1],
                 kernel_size=3,
                 padding="same",
                 activation="relu"
             ),
             tf.keras.layers.MaxPooling2D(pool_size=2),
             tf.keras.layers.Conv2D(
-                128,
+                filters[2],
                 kernel_size=3,
                 padding="same",
                 activation="relu"

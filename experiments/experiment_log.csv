@@ -1,2 +1,2 @@
-timestamp,experiment,model,imbalance,val_accuracy,val_macro_f1,val_min_recall
-2026-11-29T01:40:12,baseline_majority,majority,none,0.41,0.1454,0.0
+run_id,date,author,model,study,hyperparameters,seed,training_time_seconds,parameter_count,training_metrics,validation_metrics,learning_curve_path
+legacy-20261129-baseline-majority,2026-11-29T01:40:12,unknown,majority,baseline_majority,"{""imbalance"":""none""}",,,,"{}","{""accuracy"":0.41,""macro_f1"":0.1454,""min_recall"":0.0}",
