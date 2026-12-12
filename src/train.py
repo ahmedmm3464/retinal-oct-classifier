@@ -10,7 +10,7 @@ from src.models import (
     build_ResNet50_finetune,
     build_resnet50_classifier
 )
-from src.data import load_splits, get_datasets
+from src.data import load_splits,  get_datasets
 from src.evaluate import (
     evaluate_predictions,
     evaluate_tf_model,
@@ -25,7 +25,7 @@ def load_config(data_path, model_path):
         model_config = yaml.safe_load(f)
 
     for key, value in model_config.items():
-        if isinstance(value, dict) and isinstance(config.get(key), dict):
+        if isinstance(value, dict) and isinstance( config.get(key), dict):
             config[key].update(value)
         else:
             config[key] = value

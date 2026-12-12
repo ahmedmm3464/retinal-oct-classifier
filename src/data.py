@@ -8,7 +8,7 @@ import pandas as pd
 import tensorflow as tf
 import yaml
 from PIL import Image
-from sklearn.model_selection import StratifiedGroupKFold
+from sklearn.model_selection import  StratifiedGroupKFold
 
 
 def file_hash(path):

@@ -130,17 +130,17 @@ def build_classifier_head(base_model , input_shape , num_classes,dropout_rate=0.
         activation="softmax",
         dtype="float32"
     )(x)
-    return keras.Model(inputs, outputs)
+    return keras.Model(inputs, outputs )
 
 
-def build_resnet50_classifier(input_shape,num_classes,dropout_rate=0.3):
+def build_resnet50_classifier(input_shape ,num_classes,dropout_rate=0.3):
     
     base_model = keras.applications.ResNet50(
         weights='imagenet',
         input_shape=input_shape,
         include_top=False
     )
-    base_model.trainable = False
+    base_model.trainable =  False
     
     model = build_classifier_head(
     base_model,
@@ -151,16 +151,16 @@ def build_resnet50_classifier(input_shape,num_classes,dropout_rate=0.3):
     
     return model
 
-def build_ResNet50_finetune(base_model,input_shape,num_classes,num_unfreez_layer = 1,dropout_rate=0.3):
+def build_ResNet50_finetune(base_model ,input_shape,num_classes,num_unfreez_layer = 1,dropout_rate=0.3):
     base_model.trainable = True
     for layer in base_model.layers[:-num_unfreez_layer]:
         layer.trainable = False
         
-    model = build_classifier_head(
+    model = build_classifier_head (
         base_model,
         input_shape=input_shape,
         num_classes=num_classes,
         dropout_rate=dropout_rate
-    )
+     )
 
     return model
