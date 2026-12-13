@@ -69,6 +69,29 @@ def build_logistic_regression(input_shape,num_classes,l2_reg=1e-4):
 
     return model
 
+
+def build_mlp_classifier(
+    input_shape, num_classes, hidden_units=128, dropout_rate=0.3,
+    downscale_size=64,
+):
+    if num_classes < 2:
+        raise ValueError("num_classes must be at least 2")
+    if hidden_units < 1:
+        raise ValueError("hidden_units must be positive")
+    if downscale_size < 1:
+        raise ValueError("downscale_size must be positive")
+    if not 0 <= dropout_rate < 1:
+        raise ValueError("dropout_rate must be between 0 and 1")
+
+    inputs = tf.keras.Input(shape=input_shape)
+    x = tf.keras.layers.Resizing(downscale_size, downscale_size)(inputs)
+    x = tf.keras.layers.Flatten()(x)
+    x = tf.keras.layers.Dense(hidden_units, activation="relu")(x)
+    x = tf.keras.layers.Dropout(dropout_rate)(x)
+    outputs = tf.keras.layers.Dense(num_classes, activation="softmax")(x)
+    return tf.keras.Model(inputs, outputs, name="mlp")
+
+
 def build_simple_cnn(
     input_shape, num_classes, dropout_rate=0.3, filters=(32, 64, 128)
 ):

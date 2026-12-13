@@ -2,21 +2,53 @@ reference:
   learning_rate: 0.001
   batch_size: 32
   optimizer: adam
-  filters: [32, 64, 128]
 
 reference_seed: 42
 max_epochs: 10
 early_stopping_patience: 3
 final_seeds: [42, 43, 44]
 
+model_references:
+  majority: {}
+  logistic_regression:
+    l2_reg: 0.0001
+  mlp:
+    hidden_units: 128
+  simple_cnn:
+    filters: [32, 64, 128]
+  resnet50:
+    dropout_rate: 0.3
+  resnet50_finetune:
+    dropout_rate: 0.3
+    unfreeze_layers: 1
+
+model_sweeps:
+  resnet50:
+    batch_size: [4, 8, 16]
+
 sweeps:
   learning_rate: [0.0001, 0.001, 0.01]
   batch_size: [16, 32, 64]
   optimizer: [sgd, sgd_momentum, adam]
   architecture:
-    - name: compact
-      filters: [16, 32, 64]
-    - name: reference
-      filters: [32, 64, 128]
-    - name: wide
-      filters: [64, 128, 256]
+    logistic_regression:
+      parameter: l2_reg
+      candidates: [0.00001, 0.0001, 0.001]
+    mlp:
+      parameter: hidden_units
+      candidates: [64, 128, 256]
+    simple_cnn:
+      parameter: filters
+      candidates:
+        - name: compact
+          value: [16, 32, 64]
+        - name: reference
+          value: [32, 64, 128]
+        - name: wide
+          value: [64, 128, 256]
+    resnet50:
+      parameter: dropout_rate
+      candidates: [0.1, 0.3, 0.5]
+    resnet50_finetune:
+      parameter: unfreeze_layers
+      candidates: [1, 5, 10]
