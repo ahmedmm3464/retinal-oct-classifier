@@ -2,7 +2,7 @@ dataset:
   kaggle_id: paultimothymooney/kermany2018
   raw_dir: data/raw
   # The folder name ends with a space. The second copy holds identical images.
-  image_dir: "data/raw/OCT2017"
+  image_dir: 'A:\SWE\OCT2017'
   # You can change it to your own path if you want to run it on colab
   image_dir_colab: "/content/OCT2017 " # My colab only (Ahmed Elgamasy).
   environment: Local # Local or colab. 

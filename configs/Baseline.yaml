@@ -7,7 +7,7 @@ dataset:
   kaggle_id: paultimothymooney/kermany2018
   environments:
     local:
-      image_dir: "data/raw/OCT2017 "
+      image_dir: 'A:\SWE\OCT2017'
     colab:
       image_dir: "/content/OCT2017 " # Note : this is my Colab dir you can change it to your own path .
   active_environment: local # You can change it to your own path if you want to run it on colab , make sure to change the active_environment to colab if you want to run it on colab
@@ -55,7 +55,3 @@ outputs:
   model_dir:
     local: models
     colab: /content/models
-
-  log_csv:
-    local: experiment Engineer TODO (Save it in csv file in experiments folder
-    colab: experiment Engineer TODO (Save it in csv file in experiments folder

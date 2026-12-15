@@ -59,6 +59,7 @@ def evaluate_predictions(y_true, y_pred, class_names):
         "per_class": per_class,
         "confusion_matrix": confusion_matrix_
         }
+
 def evaluate_tf_model(model, dataset, class_names):
     y_true_batches = []
     y_pred_batches = []

@@ -10,7 +10,7 @@ dataset:
     colab: /content/data/raw
 
   image_dir:
-    local: "data/raw/OCT2017"
+    local: 'A:\SWE\OCT2017'
     colab: "/content/OCT2017 " # Put your own colab path 
 
   active_environment: local  # local or colab
@@ -72,6 +72,3 @@ outputs:
     local: models
     colab: /content/models
 
-  log_csv:
-    local: experiment Engineer TODO (Save it in csv file in experiments folder
-    colab: experiment Engineer TODO (Save it in csv file in experiments folder
