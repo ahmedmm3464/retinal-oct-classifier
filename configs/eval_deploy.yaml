@@ -1,0 +1,84 @@
+# Role 6 (Evaluation & Deployment) centralized configuration.
+# CLI flags and per-model sidecar/config files override these defaults.
+
+class_names:
+  - CNV
+  - DME
+  - DRUSEN
+  - NORMAL
+
+paths:
+  splits_csv: data/splits.csv
+  models_dir: models
+  output_dir: report/evaluation
+  comparison_table_filename: comparison_table.csv
+  comparison_metrics_filename: comparison_metrics.json
+  supported_model_extensions:
+    - .keras
+    - .h5
+  saved_model_marker: saved_model.pb
+  sidecar_suffixes:
+    - .meta.json
+    - _metadata.json
+
+preprocessing:
+  image_size: [224, 224]
+  mode: rescale
+  supported_modes:
+    - rescale
+    - resnet50
+    - vgg16
+    - none
+  batch_size: 32
+
+evaluation:
+  default_split: test
+  splits:
+    - train
+    - val
+    - test
+  include_majority_baseline: true
+  plots:
+    dpi: 150
+    confusion_matrix:
+      figsize: [7, 6]
+      cmap: Blues
+      title: Confusion Matrix
+    roc_curves:
+      figsize: [7.5, 6]
+      title: Multi-Class ROC Curves (One-vs-Rest)
+
+error_analysis:
+  top_k_errors: 20
+  grid_cols: 5
+  tile_size: 3.2
+  title: Top Misclassified Test Samples
+  csv_columns:
+    - true_label
+    - pred_label
+    - confidence
+    - probabilities
+    - filepath
+
+benchmark:
+  warmup_runs: 3
+  timed_runs: 20
+
+app:
+  page_title: Retinal OCT Classifier (AIE231)
+  title: Retinal OCT Classifier
+  caption: "AIE231 Neural Networks Project — 4-Class Retinal OCT Classification (CNV, DME, DRUSEN, NORMAL)"
+  layout: wide
+  supported_image_extensions:
+    - jpg
+    - jpeg
+    - png
+  image_size_min: 16
+  image_size_max: 1024
+  image_size_step: 16
+  disclaimer: "Course project only — not a clinical diagnostic tool. Do not use these predictions for medical diagnosis or treatment."
+  class_descriptions:
+    CNV: "Choroidal Neovascularization — abnormal blood vessel growth beneath the retina."
+    DME: "Diabetic Macular Edema — retinal fluid accumulation and thickening near the macula."
+    DRUSEN: "Drusen — yellow lipid-rich deposits beneath the retinal pigment epithelium."
+    NORMAL: "Normal Retina — intact retinal layers without CNV, DME, or Drusen pathology."
