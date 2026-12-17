@@ -1,10 +1,12 @@
 import json
+from copy import deepcopy
 from pathlib import Path
 
 import numpy as np
 import pandas as pd
 import pytest
 import tensorflow as tf
+import yaml
 from PIL import Image
 
 import src.evaluate as evaluate_mod
@@ -389,3 +391,107 @@ def test_app_discover_models_empty_and_populated(tmp_path):
 
     found = discover_models(empty_dir)
     assert [p.name for p in found] == ["a_model.h5", "b_model.keras", "c_saved_model"]
+
+
+def test_load_eval_deploy_config_defaults():
+    cfg = predict_mod.load_eval_deploy_config()
+    for section in (
+        "class_names",
+        "paths",
+        "preprocessing",
+        "evaluation",
+        "error_analysis",
+        "benchmark",
+        "app",
+    ):
+        assert section in cfg
+
+    assert cfg["class_names"] == CLASS_NAMES
+    assert predict_mod.DEFAULT_CLASS_NAMES == CLASS_NAMES
+    assert evaluate_mod.DEFAULT_CLASS_NAMES == CLASS_NAMES
+    assert predict_mod.DEFAULT_IMAGE_SIZE == tuple(cfg["preprocessing"]["image_size"])
+    assert predict_mod.DEFAULT_PREPROCESSING_MODE == cfg["preprocessing"]["mode"]
+    assert "Course project only" in cfg["app"]["disclaimer"]
+
+    with pytest.raises(FileNotFoundError):
+        predict_mod.load_eval_deploy_config("configs/does_not_exist.yaml")
+
+
+def test_custom_eval_deploy_config_and_cli_overrides(tmp_path, capsys):
+    custom_cfg = deepcopy(predict_mod.load_eval_deploy_config())
+    custom_cfg["error_analysis"]["top_k_errors"] = 5
+    custom_cfg["benchmark"]["timed_runs"] = 2
+    custom_cfg["benchmark"]["warmup_runs"] = 1
+    custom_cfg["preprocessing"]["mode"] = "resnet50"
+
+    custom_yaml = tmp_path / "custom_eval_deploy.yaml"
+    with open(custom_yaml, "w", encoding="utf-8") as f:
+        yaml.safe_dump(custom_cfg, f)
+
+    # Verify analyze_errors uses custom YAML default (5) and respects explicit override (3)
+    y_true = [0] * 10
+    y_prob = np.tile([0.05, 0.85, 0.05, 0.05], (10, 1))
+    filepaths = [f"img_{i}.jpeg" for i in range(10)]
+
+    df_yaml_default = evaluate_mod.analyze_errors(
+        y_true=y_true,
+        y_prob=y_prob,
+        filepaths=filepaths,
+        class_names=CLASS_NAMES,
+        role6_config=custom_cfg,
+    )
+    assert len(df_yaml_default) == 5
+
+    df_override = evaluate_mod.analyze_errors(
+        y_true=y_true,
+        y_prob=y_prob,
+        filepaths=filepaths,
+        class_names=CLASS_NAMES,
+        top_k=3,
+        role6_config=custom_cfg,
+    )
+    assert len(df_override) == 3
+
+    # Verify predict CLI loads defaults from --eval-config and lets CLI flags override them
+    model = _build_tiny_model(image_size=32, num_classes=4)
+    model_path = tmp_path / "cfg_cli.keras"
+    model.save(model_path)
+    img_path = _write_synthetic_image(tmp_path / "cfg_sample.jpeg", shade=110)
+
+    predict_mod.main(
+        [
+            "--eval-config",
+            str(custom_yaml),
+            "--model-path",
+            str(model_path),
+            "--image",
+            str(img_path),
+            "--image-size",
+            "32",
+            "--benchmark",
+        ]
+    )
+    payload_yaml = json.loads(capsys.readouterr().out)
+    assert payload_yaml["preprocessing_mode"] == "resnet50"
+    assert payload_yaml["benchmark"]["num_runs"] == 2
+
+    predict_mod.main(
+        [
+            "--eval-config",
+            str(custom_yaml),
+            "--model-path",
+            str(model_path),
+            "--image",
+            str(img_path),
+            "--image-size",
+            "32",
+            "--mode",
+            "rescale",
+            "--benchmark",
+            "--benchmark-runs",
+            "4",
+        ]
+    )
+    payload_override = json.loads(capsys.readouterr().out)
+    assert payload_override["preprocessing_mode"] == "rescale"
+    assert payload_override["benchmark"]["num_runs"] == 4

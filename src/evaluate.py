@@ -22,20 +22,16 @@ from sklearn.metrics import (
 )
 
 from src.data import load_image, load_splits, prepare_image
-
-
-DEFAULT_CLASS_NAMES = ["CNV", "DME", "DRUSEN", "NORMAL"]
-DEFAULT_IMAGE_SIZE = (224, 224)
-DEFAULT_PREPROCESSING_MODE = "rescale"
-
-
-def _normalize_image_size(image_size):
-    """Convert int, (H, W), or (H, W, C) image size into an (H, W) int tuple."""
-    if isinstance(image_size, int):
-        return (int(image_size), int(image_size))
-    if isinstance(image_size, (list, tuple)) and len(image_size) >= 2:
-        return (int(image_size[0]), int(image_size[1]))
-    raise ValueError(f"Invalid image_size: {image_size!r}")
+from src.predict import (
+    DEFAULT_CLASS_NAMES,
+    DEFAULT_IMAGE_SIZE,
+    DEFAULT_PREPROCESSING_MODE,
+    DEFAULT_ROLE6_CONFIG_PATH,
+    load_eval_deploy_config,
+    load_model_metadata,
+    load_trained_model,
+    normalize_image_size,
+)
 
 
 def _to_class_indices(y, class_names=None):
@@ -215,10 +211,15 @@ def plot_confusion_matrix(
     cm,
     class_names,
     output_path,
-    title="Confusion Matrix",
+    title=None,
     normalize=False,
+    role6_config=None,
 ):
     """Plot and save a labeled confusion matrix heatmap PNG."""
+    r6_cfg = role6_config if role6_config is not None else load_eval_deploy_config()
+    plot_cfg = r6_cfg["evaluation"]["plots"]
+    cm_cfg = plot_cfg["confusion_matrix"]
+
     cm_arr = np.asarray(cm, dtype=np.float64)
     if cm_arr.shape != (len(class_names), len(class_names)):
         raise ValueError(
@@ -240,8 +241,8 @@ def plot_confusion_matrix(
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    fig, ax = plt.subplots(figsize=(7, 6))
-    im = ax.imshow(display_arr, interpolation="nearest", cmap="Blues")
+    fig, ax = plt.subplots(figsize=tuple(cm_cfg["figsize"]))
+    im = ax.imshow(display_arr, interpolation="nearest", cmap=cm_cfg["cmap"])
     fig.colorbar(im, ax=ax, fraction=0.046, pad=0.04)
 
     ticks = np.arange(len(class_names))
@@ -252,7 +253,7 @@ def plot_confusion_matrix(
         yticklabels=class_names,
         ylabel="True Label",
         xlabel="Predicted Label",
-        title=title,
+        title=title if title is not None else cm_cfg["title"],
     )
     plt.setp(ax.get_xticklabels(), rotation=30, ha="right", rotation_mode="anchor")
 
@@ -271,7 +272,7 @@ def plot_confusion_matrix(
             )
 
     fig.tight_layout()
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(path, dpi=int(plot_cfg["dpi"]), bbox_inches="tight")
     plt.close(fig)
     return path
 
@@ -281,9 +282,14 @@ def plot_roc_curves(
     y_prob,
     class_names,
     output_path,
-    title="Multi-Class ROC Curves (One-vs-Rest)",
+    title=None,
+    role6_config=None,
 ):
     """Plot and save per-class One-vs-Rest ROC curves and macro AUC PNG."""
+    r6_cfg = role6_config if role6_config is not None else load_eval_deploy_config()
+    plot_cfg = r6_cfg["evaluation"]["plots"]
+    roc_cfg = plot_cfg["roc_curves"]
+
     y_true_idx = _to_class_indices(y_true, class_names)
     probs = _normalize_probabilities(y_prob)
     if probs.shape != (len(y_true_idx), len(class_names)):
@@ -298,7 +304,7 @@ def plot_roc_curves(
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
 
-    fig, ax = plt.subplots(figsize=(7.5, 6))
+    fig, ax = plt.subplots(figsize=tuple(roc_cfg["figsize"]))
     for idx, name in enumerate(class_names):
         col = y_true_onehot[:, idx]
         auc_val = roc_metrics["per_class_roc_auc"][name]
@@ -311,16 +317,17 @@ def plot_roc_curves(
     ax.plot([0, 1], [0, 1], "k--", linewidth=1, label="Chance (AUC = 0.5000)")
     macro_auc = roc_metrics["macro_roc_auc"]
     macro_text = f"{macro_auc:.4f}" if macro_auc is not None else "N/A"
+    resolved_title = title if title is not None else roc_cfg["title"]
     ax.set_xlim([0.0, 1.0])
     ax.set_ylim([0.0, 1.05])
     ax.set_xlabel("False Positive Rate")
     ax.set_ylabel("True Positive Rate")
-    ax.set_title(f"{title}\nMacro OvR ROC-AUC = {macro_text}")
+    ax.set_title(f"{resolved_title}\nMacro OvR ROC-AUC = {macro_text}")
     ax.legend(loc="lower right")
     ax.grid(alpha=0.3)
 
     fig.tight_layout()
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(path, dpi=int(plot_cfg["dpi"]), bbox_inches="tight")
     plt.close(fig)
     return path
 
@@ -341,11 +348,20 @@ def plot_error_grid(
     errors_df,
     output_path,
     image_dir=None,
-    max_images=20,
-    cols=5,
-    title="Top Misclassified Test Samples",
+    max_images=None,
+    cols=None,
+    title=None,
+    role6_config=None,
 ):
     """Save a visual grid PNG of top misclassified samples with true/pred labels."""
+    r6_cfg = role6_config if role6_config is not None else load_eval_deploy_config()
+    err_cfg = r6_cfg["error_analysis"]
+    dpi = int(r6_cfg["evaluation"]["plots"]["dpi"])
+    resolved_max = int(err_cfg["top_k_errors"]) if max_images is None else int(max_images)
+    resolved_cols = int(err_cfg["grid_cols"]) if cols is None else int(cols)
+    resolved_title = title if title is not None else err_cfg["title"]
+    tile_size = float(err_cfg["tile_size"])
+
     path = Path(output_path)
     path.parent.mkdir(parents=True, exist_ok=True)
 
@@ -353,17 +369,19 @@ def plot_error_grid(
         fig, ax = plt.subplots(figsize=(6, 3))
         ax.axis("off")
         ax.text(0.5, 0.5, "No misclassified samples found.", ha="center", va="center")
-        ax.set_title(title)
-        fig.savefig(path, dpi=150, bbox_inches="tight")
+        ax.set_title(resolved_title)
+        fig.savefig(path, dpi=dpi, bbox_inches="tight")
         plt.close(fig)
         return path
 
-    subset = errors_df.head(max_images).reset_index(drop=True)
+    subset = errors_df.head(resolved_max).reset_index(drop=True)
     n_items = len(subset)
-    cols = max(1, min(cols, n_items))
-    rows = int(np.ceil(n_items / cols))
+    grid_cols = max(1, min(resolved_cols, n_items))
+    rows = int(np.ceil(n_items / grid_cols))
 
-    fig, axes = plt.subplots(rows, cols, figsize=(cols * 3.2, rows * 3.2))
+    fig, axes = plt.subplots(
+        rows, grid_cols, figsize=(grid_cols * tile_size, rows * tile_size)
+    )
     axes_flat = np.atleast_1d(axes).ravel()
 
     for idx, ax in enumerate(axes_flat):
@@ -390,9 +408,9 @@ def plot_error_grid(
             fontsize=9,
         )
 
-    fig.suptitle(title, fontsize=12)
+    fig.suptitle(resolved_title, fontsize=12)
     fig.tight_layout()
-    fig.savefig(path, dpi=150, bbox_inches="tight")
+    fig.savefig(path, dpi=dpi, bbox_inches="tight")
     plt.close(fig)
     return path
 
@@ -402,13 +420,23 @@ def analyze_errors(
     y_prob,
     filepaths,
     class_names,
-    top_k=20,
+    top_k=None,
     output_csv=None,
     output_grid_path=None,
     image_dir=None,
-    grid_cols=5,
+    grid_cols=None,
+    role6_config=None,
 ):
     """Extract highest-confidence misclassified samples, export CSV, and save image grid."""
+    r6_cfg = role6_config if role6_config is not None else load_eval_deploy_config()
+    err_cfg = r6_cfg["error_analysis"]
+    resolved_top_k = (
+        int(err_cfg["top_k_errors"]) if top_k is None else int(top_k)
+    )
+    resolved_cols = (
+        int(err_cfg["grid_cols"]) if grid_cols is None else int(grid_cols)
+    )
+
     y_true_idx = _to_class_indices(y_true, class_names)
     probs = _normalize_probabilities(y_prob)
     filepaths = list(filepaths)
@@ -445,14 +473,13 @@ def analyze_errors(
             }
         )
 
-    columns = ["true_label", "pred_label", "confidence", "probabilities", "filepath"]
+    columns = list(err_cfg["csv_columns"])
     errors_df = pd.DataFrame(records, columns=columns)
     if not errors_df.empty:
         errors_df = errors_df.sort_values(
             by="confidence", ascending=False
         ).reset_index(drop=True)
-        if top_k is not None:
-            errors_df = errors_df.head(int(top_k)).reset_index(drop=True)
+        errors_df = errors_df.head(resolved_top_k).reset_index(drop=True)
 
     if output_csv is not None:
         csv_path = Path(output_csv)
@@ -464,19 +491,34 @@ def analyze_errors(
             errors_df,
             output_path=output_grid_path,
             image_dir=image_dir,
-            max_images=top_k if top_k is not None else len(errors_df),
-            cols=grid_cols,
+            max_images=resolved_top_k,
+            cols=resolved_cols,
+            role6_config=r6_cfg,
         )
 
     return errors_df
 
 
-def build_eval_dataset(table, image_dir, image_size, mode, class_names, batch_size=32):
+def build_eval_dataset(
+    table,
+    image_dir,
+    image_size,
+    mode,
+    class_names,
+    batch_size=None,
+    role6_config=None,
+):
     """Build an unshuffled, unaugmented tf.data.Dataset preserving table row order."""
     if table.empty:
         raise ValueError("Evaluation split table is empty")
 
-    size = _normalize_image_size(image_size)
+    r6_cfg = role6_config if role6_config is not None else load_eval_deploy_config()
+    resolved_batch_size = (
+        int(r6_cfg["preprocessing"]["batch_size"])
+        if batch_size is None
+        else int(batch_size)
+    )
+    size = normalize_image_size(image_size)
     root = Path(image_dir)
     paths = [str(root / fp) for fp in table["filepath"]]
     indices = [class_names.index(label) for label in table["label"]]
@@ -487,7 +529,7 @@ def build_eval_dataset(table, image_dir, image_size, mode, class_names, batch_si
         lambda path, label: (load_image(path, size), label),
         num_parallel_calls=tf.data.AUTOTUNE,
     )
-    dataset = dataset.batch(batch_size)
+    dataset = dataset.batch(resolved_batch_size)
     dataset = dataset.map(
         lambda images, lbls: (prepare_image(images, mode), lbls),
         num_parallel_calls=tf.data.AUTOTUNE,
@@ -508,8 +550,10 @@ def evaluate_majority_baseline(splits_df, class_names, eval_split="test"):
     return evaluate_predictions(eval_labels.to_numpy(), y_pred, class_names)
 
 
-def export_comparison_table(results_by_model, output_dir):
+def export_comparison_table(results_by_model, output_dir, role6_config=None):
     """Export combined model comparison CSV and JSON summary into output_dir."""
+    r6_cfg = role6_config if role6_config is not None else load_eval_deploy_config()
+    paths_cfg = r6_cfg["paths"]
     out_dir = Path(output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
@@ -527,7 +571,7 @@ def export_comparison_table(results_by_model, output_dir):
             row[f"f1_{cls_name}"] = cls_stats["f1-score"]
         rows.append(row)
 
-    csv_path = out_dir / "comparison_table.csv"
+    csv_path = out_dir / paths_cfg["comparison_table_filename"]
     if rows:
         fieldnames = list(rows[0].keys())
         with open(csv_path, "w", newline="", encoding="utf-8") as f:
@@ -535,7 +579,7 @@ def export_comparison_table(results_by_model, output_dir):
             writer.writeheader()
             writer.writerows(rows)
 
-    json_path = out_dir / "comparison_metrics.json"
+    json_path = out_dir / paths_cfg["comparison_metrics_filename"]
     save_metrics(results_by_model, json_path)
     return csv_path, json_path
 
@@ -554,84 +598,69 @@ def _resolve_model_settings(
     spec=None,
     cli_image_size=None,
     cli_mode=None,
-    config_data=None,
+    config_path=None,
     model=None,
+    role6_config=None,
 ):
-    """Resolve (image_size, mode, class_names) from spec, sidecar, CLI, config, or model."""
+    """Resolve (image_size, mode, class_names) with explicit spec/CLI overrides."""
     spec = spec or {}
-    model_file = Path(model_path)
-
-    sidecar = {}
-    for candidate in (
-        model_file.with_suffix(model_file.suffix + ".meta.json"),
-        model_file.parent / f"{model_file.stem}_metadata.json",
-    ):
-        if candidate.is_file():
-            with open(candidate, "r", encoding="utf-8") as f:
-                sidecar = json.load(f)
-            break
-
-    cfg_prep = (config_data or {}).get("preprocessing", {})
-    raw_size = (
-        spec.get("image_size")
-        or cli_image_size
-        or sidecar.get("image_size")
-        or cfg_prep.get("image_size")
+    meta = load_model_metadata(
+        model_path=model_path,
+        config_path=config_path,
+        model=model,
+        role6_config=role6_config,
     )
-    if raw_size is None and model is not None and getattr(model, "input_shape", None):
-        shape = model.input_shape
-        if isinstance(shape, (list, tuple)) and len(shape) >= 3 and shape[1] and shape[2]:
-            raw_size = (shape[1], shape[2])
-    image_size = _normalize_image_size(raw_size or DEFAULT_IMAGE_SIZE)
-
-    mode = (
-        spec.get("mode")
-        or cli_mode
-        or sidecar.get("mode")
-        or sidecar.get("preprocessing_mode")
-        or cfg_prep.get("mode")
-        or DEFAULT_PREPROCESSING_MODE
-    )
-    class_names = (
-        spec.get("class_names")
-        or sidecar.get("class_names")
-        or (config_data or {}).get("class_names")
-        or list(DEFAULT_CLASS_NAMES)
-    )
-    return image_size, mode, list(class_names)
+    raw_size = spec.get("image_size") or cli_image_size or meta["image_size"]
+    mode = spec.get("mode") or cli_mode or meta["mode"]
+    class_names = spec.get("class_names") or meta["class_names"]
+    return normalize_image_size(raw_size), str(mode), list(class_names)
 
 
 def run_test_evaluation(
     model_specs,
-    splits_csv,
     image_dir,
-    output_dir="report/evaluation",
-    split="test",
-    batch_size=32,
-    error_top_k=20,
-    include_majority_baseline=True,
+    splits_csv=None,
+    output_dir=None,
+    split=None,
+    batch_size=None,
+    error_top_k=None,
+    include_majority_baseline=None,
     config_path=None,
     cli_image_size=None,
     cli_mode=None,
+    role6_config=None,
 ):
     """Evaluate one or more saved Keras models on a split and export all Role 6 artifacts."""
-    out_dir = Path(output_dir)
+    r6_cfg = role6_config if role6_config is not None else load_eval_deploy_config()
+    paths_cfg = r6_cfg["paths"]
+    eval_cfg = r6_cfg["evaluation"]
+
+    resolved_splits_csv = splits_csv if splits_csv is not None else paths_cfg["splits_csv"]
+    resolved_output_dir = output_dir if output_dir is not None else paths_cfg["output_dir"]
+    resolved_split = split if split is not None else eval_cfg["default_split"]
+    resolved_include_maj = (
+        bool(eval_cfg["include_majority_baseline"])
+        if include_majority_baseline is None
+        else bool(include_majority_baseline)
+    )
+
+    out_dir = Path(resolved_output_dir)
     out_dir.mkdir(parents=True, exist_ok=True)
 
     config_data = _read_yaml_or_json(config_path) if config_path else None
-    splits_df = load_splits(splits_csv)
-    eval_df = splits_df.loc[splits_df["split"] == split].reset_index(drop=True)
+    splits_df = load_splits(resolved_splits_csv)
+    eval_df = splits_df.loc[splits_df["split"] == resolved_split].reset_index(drop=True)
     if eval_df.empty:
-        raise ValueError(f"No rows found for split={split!r} in {splits_csv}")
+        raise ValueError(f"No rows found for split={resolved_split!r} in {resolved_splits_csv}")
 
     default_class_names = (
-        (config_data or {}).get("class_names") or list(DEFAULT_CLASS_NAMES)
+        (config_data or {}).get("class_names") or list(r6_cfg["class_names"])
     )
     results_by_model = {}
 
-    if include_majority_baseline:
+    if resolved_include_maj:
         maj_metrics = evaluate_majority_baseline(
-            splits_df, default_class_names, eval_split=split
+            splits_df, default_class_names, eval_split=resolved_split
         )
         results_by_model["majority_baseline"] = maj_metrics
         save_metrics(maj_metrics, out_dir / "majority_baseline_metrics.json")
@@ -639,23 +668,22 @@ def run_test_evaluation(
             maj_metrics["confusion_matrix"],
             default_class_names,
             out_dir / "majority_baseline_confusion_matrix.png",
-            title=f"Majority Baseline Confusion Matrix ({split})",
+            title=f"Majority Baseline Confusion Matrix ({resolved_split})",
+            role6_config=r6_cfg,
         )
 
     for spec in model_specs:
         name = spec["name"]
         model_path = Path(spec["path"])
-        if not model_path.exists():
-            raise FileNotFoundError(f"Model file not found: {model_path}")
-
-        model = tf.keras.models.load_model(model_path, compile=False)
+        model = load_trained_model(model_path)
         image_size, mode, class_names = _resolve_model_settings(
             model_path,
             spec=spec,
             cli_image_size=cli_image_size,
             cli_mode=cli_mode,
-            config_data=config_data,
+            config_path=config_path,
             model=model,
+            role6_config=r6_cfg,
         )
 
         eval_ds = build_eval_dataset(
@@ -665,6 +693,7 @@ def run_test_evaluation(
             mode=mode,
             class_names=class_names,
             batch_size=batch_size,
+            role6_config=r6_cfg,
         )
         y_true, y_prob = collect_tf_predictions(model, eval_ds)
         metrics = evaluate_predictions(y_true, y_prob, class_names, y_prob=y_prob)
@@ -675,14 +704,16 @@ def run_test_evaluation(
             metrics["confusion_matrix"],
             class_names,
             out_dir / f"{name}_confusion_matrix.png",
-            title=f"{name} Confusion Matrix ({split})",
+            title=f"{name} Confusion Matrix ({resolved_split})",
+            role6_config=r6_cfg,
         )
         plot_roc_curves(
             y_true,
             y_prob,
             class_names,
             out_dir / f"{name}_roc_curves.png",
-            title=f"{name} ROC Curves ({split})",
+            title=f"{name} ROC Curves ({resolved_split})",
+            role6_config=r6_cfg,
         )
         analyze_errors(
             y_true=y_true,
@@ -693,15 +724,26 @@ def run_test_evaluation(
             output_csv=out_dir / f"{name}_errors.csv",
             output_grid_path=out_dir / f"{name}_error_grid.png",
             image_dir=image_dir,
+            role6_config=r6_cfg,
         )
 
-    export_comparison_table(results_by_model, out_dir)
+    export_comparison_table(results_by_model, out_dir, role6_config=r6_cfg)
     return results_by_model
 
 
-def _build_arg_parser():
+def _build_arg_parser(role6_config):
+    paths_cfg = role6_config["paths"]
+    prep_cfg = role6_config["preprocessing"]
+    eval_cfg = role6_config["evaluation"]
+    err_cfg = role6_config["error_analysis"]
+
     parser = argparse.ArgumentParser(
         description="Evaluate saved Keras models and baselines on the held-out split."
+    )
+    parser.add_argument(
+        "--eval-config",
+        default=str(DEFAULT_ROLE6_CONFIG_PATH),
+        help="Path to Role 6 eval/deploy YAML configuration.",
     )
     parser.add_argument(
         "--model-path",
@@ -721,8 +763,8 @@ def _build_arg_parser():
     )
     parser.add_argument(
         "--splits-csv",
-        default="data/splits.csv",
-        help="Path to patient-level splits CSV (default: data/splits.csv).",
+        default=None,
+        help=f"Path to patient-level splits CSV (default: {paths_cfg['splits_csv']}).",
     )
     parser.add_argument(
         "--image-dir",
@@ -731,7 +773,7 @@ def _build_arg_parser():
     )
     parser.add_argument(
         "--config",
-        help="Optional YAML config providing preprocessing and class_names defaults.",
+        help="Optional model YAML config providing preprocessing and class_names defaults.",
     )
     parser.add_argument(
         "--image-size",
@@ -740,31 +782,31 @@ def _build_arg_parser():
     )
     parser.add_argument(
         "--mode",
-        choices=["none", "rescale", "vgg16", "resnet50"],
+        choices=prep_cfg["supported_modes"],
         help="Override preprocessing mode.",
     )
     parser.add_argument(
         "--batch-size",
         type=int,
-        default=32,
-        help="Evaluation batch size (default: 32).",
+        default=None,
+        help=f"Evaluation batch size (default: {prep_cfg['batch_size']}).",
     )
     parser.add_argument(
         "--split",
-        default="test",
-        choices=["train", "val", "test"],
-        help="Dataset split to evaluate (default: test).",
+        default=None,
+        choices=eval_cfg["splits"],
+        help=f"Dataset split to evaluate (default: {eval_cfg['default_split']}).",
     )
     parser.add_argument(
         "--output-dir",
-        default="report/evaluation",
-        help="Directory to write metrics, comparison table, plots, and error analysis.",
+        default=None,
+        help=f"Output directory for metrics/plots (default: {paths_cfg['output_dir']}).",
     )
     parser.add_argument(
         "--error-top-k",
         type=int,
-        default=20,
-        help="Number of highest-confidence misclassified samples to export (default: 20).",
+        default=None,
+        help=f"Number of highest-confidence errors to export (default: {err_cfg['top_k_errors']}).",
     )
     parser.add_argument(
         "--no-majority-baseline",
@@ -776,8 +818,11 @@ def _build_arg_parser():
 
 def main(argv=None):
     """CLI entry point for test-set evaluation, plotting, and error analysis."""
-    parser = _build_arg_parser()
+    default_cfg = load_eval_deploy_config()
+    parser = _build_arg_parser(default_cfg)
     args = parser.parse_args(argv)
+
+    role6_cfg = load_eval_deploy_config(args.eval_config)
 
     model_specs = []
     if args.models_config:
@@ -795,21 +840,25 @@ def main(argv=None):
         name = args.model_name[idx] if args.model_name else Path(path_str).stem
         model_specs.append({"name": name, "path": path_str})
 
-    if not model_specs and args.no_majority_baseline:
+    include_majority = (
+        False if args.no_majority_baseline else role6_cfg["evaluation"]["include_majority_baseline"]
+    )
+    if not model_specs and not include_majority:
         parser.error("Provide at least one --model-path/--models-config or majority baseline.")
 
     results = run_test_evaluation(
         model_specs=model_specs,
-        splits_csv=args.splits_csv,
         image_dir=args.image_dir,
+        splits_csv=args.splits_csv,
         output_dir=args.output_dir,
         split=args.split,
         batch_size=args.batch_size,
         error_top_k=args.error_top_k,
-        include_majority_baseline=not args.no_majority_baseline,
+        include_majority_baseline=include_majority,
         config_path=args.config,
         cli_image_size=args.image_size,
         cli_mode=args.mode,
+        role6_config=role6_cfg,
     )
     print(json.dumps(results, indent=2))
     return results

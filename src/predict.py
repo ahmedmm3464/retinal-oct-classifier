@@ -5,6 +5,7 @@ import json
 import os
 import tempfile
 import time
+from copy import deepcopy
 from pathlib import Path
 
 import numpy as np
@@ -15,9 +16,8 @@ from PIL import Image
 from src.data import prepare_image, preprocess_single_image
 
 
-DEFAULT_CLASS_NAMES = ["CNV", "DME", "DRUSEN", "NORMAL"]
-DEFAULT_IMAGE_SIZE = (224, 224)
-DEFAULT_PREPROCESSING_MODE = "rescale"
+REPO_ROOT = Path(__file__).resolve().parents[1]
+DEFAULT_ROLE6_CONFIG_PATH = REPO_ROOT / "configs" / "eval_deploy.yaml"
 
 
 def normalize_image_size(image_size):
@@ -29,19 +29,48 @@ def normalize_image_size(image_size):
     raise ValueError(f"Invalid image_size: {image_size!r}")
 
 
-def load_model_metadata(model_path=None, config_path=None, model=None):
+def load_eval_deploy_config(config_path=None):
+    """Load Role 6 evaluation and deployment settings from YAML."""
+    path = Path(config_path) if config_path is not None else DEFAULT_ROLE6_CONFIG_PATH
+    if not path.is_file():
+        raise FileNotFoundError(f"Role 6 config file not found: {path}")
+    with open(path, "r", encoding="utf-8") as f:
+        data = yaml.safe_load(f) or {}
+    if not isinstance(data, dict):
+        raise ValueError(f"Expected YAML mapping in {path}, got {type(data).__name__}")
+    return deepcopy(data)
+
+
+_DEFAULT_CONFIG = load_eval_deploy_config()
+DEFAULT_CLASS_NAMES = list(_DEFAULT_CONFIG["class_names"])
+DEFAULT_IMAGE_SIZE = normalize_image_size(_DEFAULT_CONFIG["preprocessing"]["image_size"])
+DEFAULT_PREPROCESSING_MODE = str(_DEFAULT_CONFIG["preprocessing"]["mode"])
+
+
+def _load_sidecar_metadata(model_path, role6_config):
+    """Load optional JSON sidecar metadata stored next to a model file."""
+    model_file = Path(model_path)
+    suffixes = role6_config["paths"]["sidecar_suffixes"]
+    candidates = [
+        model_file.with_suffix(model_file.suffix + suffixes[0]),
+        model_file.parent / f"{model_file.stem}{suffixes[1]}",
+    ]
+    for candidate in candidates:
+        if candidate.is_file():
+            with open(candidate, "r", encoding="utf-8") as f:
+                return json.load(f)
+    return {}
+
+
+def load_model_metadata(
+    model_path=None,
+    config_path=None,
+    model=None,
+    role6_config=None,
+):
     """Resolve (image_size, mode, class_names) from sidecar JSON, YAML config, or model."""
-    sidecar = {}
-    if model_path is not None:
-        model_file = Path(model_path)
-        for candidate in (
-            model_file.with_suffix(model_file.suffix + ".meta.json"),
-            model_file.parent / f"{model_file.stem}_metadata.json",
-        ):
-            if candidate.is_file():
-                with open(candidate, "r", encoding="utf-8") as f:
-                    sidecar = json.load(f)
-                break
+    r6_cfg = role6_config if role6_config is not None else load_eval_deploy_config()
+    sidecar = _load_sidecar_metadata(model_path, r6_cfg) if model_path is not None else {}
 
     config_data = {}
     if config_path is not None:
@@ -49,27 +78,29 @@ def load_model_metadata(model_path=None, config_path=None, model=None):
             config_data = yaml.safe_load(f) or {}
 
     prep_cfg = config_data.get("preprocessing", {})
+    default_prep = r6_cfg["preprocessing"]
+
     raw_size = sidecar.get("image_size") or prep_cfg.get("image_size")
     if raw_size is None and model is not None and getattr(model, "input_shape", None):
         shape = model.input_shape
         if isinstance(shape, (list, tuple)) and len(shape) >= 3 and shape[1] and shape[2]:
             raw_size = (shape[1], shape[2])
 
-    image_size = normalize_image_size(raw_size or DEFAULT_IMAGE_SIZE)
+    image_size = normalize_image_size(raw_size or default_prep["image_size"])
     mode = (
         sidecar.get("mode")
         or sidecar.get("preprocessing_mode")
         or prep_cfg.get("mode")
-        or DEFAULT_PREPROCESSING_MODE
+        or default_prep["mode"]
     )
     class_names = (
         sidecar.get("class_names")
         or config_data.get("class_names")
-        or list(DEFAULT_CLASS_NAMES)
+        or r6_cfg["class_names"]
     )
     return {
         "image_size": image_size,
-        "mode": mode,
+        "mode": str(mode),
         "class_names": list(class_names),
     }
 
@@ -135,6 +166,7 @@ def predict_image(
     mode=None,
     class_names=None,
     config_path=None,
+    role6_config=None,
 ):
     """Predict OCT class, confidence, probabilities, and latency for one raw image."""
     if model is None:
@@ -146,6 +178,7 @@ def predict_image(
         model_path=model_path,
         config_path=config_path,
         model=model,
+        role6_config=role6_config,
     )
     resolved_size = normalize_image_size(
         image_size if image_size is not None else metadata["image_size"]
@@ -199,30 +232,44 @@ def get_model_size_mb(model_path):
 
 def measure_inference_time_ms(
     model,
-    image_size=DEFAULT_IMAGE_SIZE,
-    mode=DEFAULT_PREPROCESSING_MODE,
-    num_runs=20,
-    warmup_runs=3,
+    image_size=None,
+    mode=None,
+    num_runs=None,
+    warmup_runs=None,
     sample_input=None,
+    role6_config=None,
 ):
     """Measure per-sample inference latency statistics (ms) over repeated runs."""
-    if num_runs < 1:
+    r6_cfg = role6_config if role6_config is not None else load_eval_deploy_config()
+    resolved_runs = (
+        int(r6_cfg["benchmark"]["timed_runs"]) if num_runs is None else int(num_runs)
+    )
+    resolved_warmup = (
+        int(r6_cfg["benchmark"]["warmup_runs"])
+        if warmup_runs is None
+        else int(warmup_runs)
+    )
+    if resolved_runs < 1:
         raise ValueError("num_runs must be at least 1")
-    if warmup_runs < 0:
+    if resolved_warmup < 0:
         raise ValueError("warmup_runs cannot be negative")
 
-    size = normalize_image_size(image_size)
+    size = normalize_image_size(
+        r6_cfg["preprocessing"]["image_size"] if image_size is None else image_size
+    )
+    resolved_mode = r6_cfg["preprocessing"]["mode"] if mode is None else mode
+
     if sample_input is not None:
-        batch = _preprocess_input(sample_input, size, mode)
+        batch = _preprocess_input(sample_input, size, resolved_mode)
     else:
         blank = tf.zeros((*size, 1), dtype=tf.uint8)
-        batch = tf.expand_dims(prepare_image(blank, mode), axis=0)
+        batch = tf.expand_dims(prepare_image(blank, resolved_mode), axis=0)
 
-    for _ in range(warmup_runs):
+    for _ in range(resolved_warmup):
         _ = model(batch, training=False).numpy()
 
     timings_ms = []
-    for _ in range(num_runs):
+    for _ in range(resolved_runs):
         started = time.perf_counter()
         _ = model(batch, training=False).numpy()
         timings_ms.append((time.perf_counter() - started) * 1000.0)
@@ -233,7 +280,7 @@ def measure_inference_time_ms(
         "std_ms_per_sample": float(np.std(arr, ddof=1)) if len(arr) > 1 else 0.0,
         "min_ms_per_sample": float(np.min(arr)),
         "max_ms_per_sample": float(np.max(arr)),
-        "num_runs": int(num_runs),
+        "num_runs": resolved_runs,
     }
 
 
@@ -242,15 +289,18 @@ def benchmark_model(
     image_size=None,
     mode=None,
     config_path=None,
-    num_runs=20,
-    warmup_runs=3,
+    num_runs=None,
+    warmup_runs=None,
+    role6_config=None,
 ):
     """Load a saved model and report disk size, parameter count, and latency stats."""
+    r6_cfg = role6_config if role6_config is not None else load_eval_deploy_config()
     model = load_trained_model(model_path)
     metadata = load_model_metadata(
         model_path=model_path,
         config_path=config_path,
         model=model,
+        role6_config=r6_cfg,
     )
     resolved_size = normalize_image_size(
         image_size if image_size is not None else metadata["image_size"]
@@ -263,6 +313,7 @@ def benchmark_model(
         mode=resolved_mode,
         num_runs=num_runs,
         warmup_runs=warmup_runs,
+        role6_config=r6_cfg,
     )
     return {
         "model_path": str(model_path),
@@ -274,9 +325,17 @@ def benchmark_model(
     }
 
 
-def _build_arg_parser():
+def _build_arg_parser(role6_config):
+    bench_cfg = role6_config["benchmark"]
+    supported_modes = role6_config["preprocessing"]["supported_modes"]
+
     parser = argparse.ArgumentParser(
         description="Run single-image Retinal OCT inference and optional latency benchmark."
+    )
+    parser.add_argument(
+        "--eval-config",
+        default=str(DEFAULT_ROLE6_CONFIG_PATH),
+        help="Path to Role 6 eval/deploy YAML configuration.",
     )
     parser.add_argument(
         "--model-path",
@@ -290,7 +349,7 @@ def _build_arg_parser():
     )
     parser.add_argument(
         "--config",
-        help="Optional YAML config providing preprocessing and class_names.",
+        help="Optional model YAML config providing preprocessing and class_names.",
     )
     parser.add_argument(
         "--image-size",
@@ -299,7 +358,7 @@ def _build_arg_parser():
     )
     parser.add_argument(
         "--mode",
-        choices=["none", "rescale", "vgg16", "resnet50"],
+        choices=supported_modes,
         help="Override preprocessing mode.",
     )
     parser.add_argument(
@@ -310,23 +369,25 @@ def _build_arg_parser():
     parser.add_argument(
         "--benchmark-runs",
         type=int,
-        default=20,
-        help="Number of timed runs when --benchmark is enabled (default: 20).",
+        default=None,
+        help=f"Number of timed runs when --benchmark is enabled (default: {bench_cfg['timed_runs']}).",
     )
     parser.add_argument(
         "--warmup-runs",
         type=int,
-        default=3,
-        help="Number of warmup runs when --benchmark is enabled (default: 3).",
+        default=None,
+        help=f"Number of warmup runs when --benchmark is enabled (default: {bench_cfg['warmup_runs']}).",
     )
     return parser
 
 
 def main(argv=None):
     """CLI entry point for single-image prediction and model benchmarking."""
-    parser = _build_arg_parser()
+    default_cfg = load_eval_deploy_config()
+    parser = _build_arg_parser(default_cfg)
     args = parser.parse_args(argv)
 
+    role6_cfg = load_eval_deploy_config(args.eval_config)
     model = load_trained_model(args.model_path)
     result = predict_image(
         image_input=args.image,
@@ -335,6 +396,7 @@ def main(argv=None):
         image_size=args.image_size,
         mode=args.mode,
         config_path=args.config,
+        role6_config=role6_cfg,
     )
     result["model_size_mb"] = get_model_size_mb(args.model_path)
 
@@ -346,6 +408,7 @@ def main(argv=None):
             num_runs=args.benchmark_runs,
             warmup_runs=args.warmup_runs,
             sample_input=args.image,
+            role6_config=role6_cfg,
         )
 
     print(json.dumps(result, indent=2))
