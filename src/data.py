@@ -168,15 +168,16 @@ def load_splits(path):
     check_no_patient_overlap(table)
     return table
 
-
 def load_image(path, image_size):
-    """Read an image as a grayscale uint8 tensor (size, size, 1)."""
+    """Read an image as a grayscale uint8 tensor."""
     raw = tf.io.read_file(path)
     image = tf.io.decode_image(raw, channels=3, expand_animations=False)
     image = tf.image.rgb_to_grayscale(image)
-    image = tf.image.resize(image, (image_size, image_size), antialias=True)
+
+    image = tf.image.resize(image, image_size, antialias=True)
     image = tf.cast(tf.round(image), tf.uint8)
-    image.set_shape((image_size, image_size, 1))
+    image.set_shape((*image_size, 1))
+
     return image
 
 
@@ -248,17 +249,33 @@ def augment_batch(images, layers):
         images = layer(images, training=True)
     return images
 
+def resolve_path(value, environment):
+    """Return a string path whether the config entry is a str or {env: path} dict."""
+    if isinstance(value, dict):
+        normalized = {k.lower(): v for k, v in value.items()}
+        return normalized[environment.lower()]
+    return value
+
 
 def make_dataset(table, config, training):
     """Build a batched tf.data pipeline of (images, one-hot labels)."""
     seed = config["seed"]
     names = config["class_names"]
     settings = config["pipeline"]
-    size = config["preprocessing"]["image_size"]
+    size = tuple(config["preprocessing"]["image_size"][:2])
     mode = config["preprocessing"]["mode"]
     if training:
         table = table.sample(frac=1, random_state=seed)
-    root = Path(config["dataset"]["image_dir"])
+    dataset_config = config["dataset"]
+
+    env = dataset_config.get("environment", "Local").lower()
+    if isinstance(dataset_config["image_dir"], dict):
+        root = Path(resolve_path(dataset_config["image_dir"], env))
+    elif env == "colab":
+        root = Path(dataset_config["image_dir_colab"])
+    else:
+        root = Path(dataset_config["image_dir"])
+
     paths = [str(root / path) for path in table["filepath"]]
     indices = [names.index(label) for label in table["label"]]
     labels = tf.one_hot(indices, len(names))
@@ -281,13 +298,18 @@ def make_dataset(table, config, training):
         num_parallel_calls=tf.data.AUTOTUNE)
     return dataset.prefetch(tf.data.AUTOTUNE)
 
-
 def get_datasets(config):
     """Return train_ds, val_ds, test_ds, class_names and class_weights."""
     seed = config["seed"]
     names = config["class_names"]
     tf.keras.utils.set_random_seed(seed)
-    table = load_splits(config["split"]["splits_csv"])
+
+    splits_path = config["split"]["splits_csv"]
+    if isinstance(splits_path, dict):
+        env = config["dataset"].get("environment", "Local").lower()
+        splits_path = {k.lower(): v for k, v in splits_path.items()}[env]
+
+    table = load_splits(splits_path)
     train = table[table["split"] == "train"]
     val = table[table["split"] == "val"]
     test = table[table["split"] == "test"]
@@ -308,7 +330,6 @@ def get_datasets(config):
     test_ds = make_dataset(test, config, training=False)
     return train_ds, val_ds, test_ds, names, class_weights
 
-
 def print_original_overlap(table):
     """Show how many original test patients are also in the original train."""
     folder = table["relpath"].str.split("/").str[0]
@@ -318,25 +339,51 @@ def print_original_overlap(table):
     print("...also in original train:", len(train_ids & test_ids))
 
 
+
+
 def prepare_splits(config):
     """Audit, clean and split the raw images, then save splits.csv."""
-    image_dir = config["dataset"]["image_dir"]
+
+    dataset = config["dataset"]
+    environment = dataset.get("environment", "Local").lower()
+
+    if environment == "colab":
+        image_dir = Path(dataset["image_dir_colab"])
+    else:
+        image_dir = Path(dataset["image_dir"])
+
+    if not image_dir.is_dir():
+        raise FileNotFoundError(f"Dataset directory not found: {image_dir!r}")
+
     settings = config["split"]
-    table = build_image_table(image_dir)
+    splits_path = settings["splits_csv"]
+
+    if isinstance(splits_path, dict):
+        splits_path = splits_path[environment]
+
+    table = build_image_table((image_dir))
     print_class_summary(table)
     print_original_overlap(table)
+
     table = add_image_info(table, image_dir)
     print_quality_summary(table)
+
     table = clean_table(table)
     print_class_summary(table)
+
     table = assign_splits(
-        table, settings["n_folds"], settings["val_folds"],
-        settings["test_folds"], settings["seed"])
+        table,
+        settings["n_folds"],
+        settings["val_folds"],
+        settings["test_folds"],
+        settings["seed"]
+    )
+
     check_no_patient_overlap(table)
     print_split_summary(table)
-    save_splits(table, settings["splits_csv"])
-    print("Saved", settings["splits_csv"])
 
+    save_splits(table, splits_path)
+    print("Saved", splits_path)
 
 def main():
     """Read the config file and create splits.csv."""

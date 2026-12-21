@@ -1,0 +1,21 @@
+experiment_name: resnet50_classifier
+
+model:
+  enabled: true
+  name: ResNet50
+  dropout_rate: 0.3
+  num_classes: 4
+
+training:
+  optimizer: adam
+  learning_rate: 0.001
+  epochs: 1
+
+early_stopping:
+  enabled: true
+  monitor: val_loss
+  patience: 5
+  restore_best_weights: true
+
+imbalance:
+  method: class_weights  # none, class_weights, oversample

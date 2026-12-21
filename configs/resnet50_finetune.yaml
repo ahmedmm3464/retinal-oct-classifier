@@ -1,0 +1,18 @@
+experiment_name: resnet50_finetune
+
+model:
+  name: ResNet50
+  dropout_rate: 0.3
+  num_classes: 4
+  unfreeze_layers: 1
+
+training:
+  optimizer: adam
+  learning_rate: 0.0001
+  epochs: 1
+
+early_stopping:
+  enabled: true
+  monitor: val_loss
+  patience: 5
+  restore_best_weights: true
