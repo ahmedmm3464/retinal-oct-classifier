@@ -1,0 +1,20 @@
+{
+  "run_id": "e7fad765ecad",
+  "experiment_name": "ablation_02_with_augmentation",
+  "model_name": "simple_cnn",
+  "seed": 42,
+  "image_size": [
+    224,
+    224
+  ],
+  "mode": "rescale",
+  "class_names": [
+    "CNV",
+    "DME",
+    "DRUSEN",
+    "NORMAL"
+  ],
+  "parameter_count": 110276,
+  "validation_macro_f1": 0.8781812074374009,
+  "validation_accuracy": 0.9046252825595549
+}

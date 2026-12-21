@@ -1,0 +1,520 @@
+[
+  {
+    "model_key": "logistic_regression",
+    "display_name": "Baseline 2A: Softmax Logistic Regression (64x64x3)",
+    "input_shape": [
+      64,
+      64,
+      3
+    ],
+    "layers": [
+      {
+        "layer": "flatten",
+        "type": "Flatten",
+        "output_shape": "(None, 12288)",
+        "formula": "0 (reshapes spatial tensor only)",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "Flattens downscaled 3-channel OCT intensities into a 1D feature vector for linear classification.",
+        "keras_layer_name": "flatten",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "dense",
+        "type": "Dense (Softmax + L2=1e-4)",
+        "output_shape": "(None, 4)",
+        "formula": "12288 * 4 + 4",
+        "hand_total": 49156,
+        "hand_trainable": 49156,
+        "hand_non_trainable": 0,
+        "justification": "4-unit Softmax output paired with Categorical Cross-Entropy produces calibrated probabilities across the 4 mutually exclusive retinal classes.",
+        "keras_layer_name": "dense",
+        "keras_total": 49156,
+        "matches_keras": true
+      }
+    ],
+    "hand_total_params": 49156,
+    "hand_trainable_params": 49156,
+    "hand_non_trainable_params": 0,
+    "keras_total_params": 49156,
+    "keras_trainable_params": 49156,
+    "keras_non_trainable_params": 0,
+    "verified_match": true
+  },
+  {
+    "model_key": "mlp",
+    "display_name": "Baseline 2B: Single-Hidden-Layer MLP",
+    "input_shape": [
+      224,
+      224,
+      3
+    ],
+    "layers": [
+      {
+        "layer": "input",
+        "type": "InputLayer",
+        "output_shape": "(None, 224, 224, 3)",
+        "formula": "0",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "Unified 224x224x3 input interface shared with all CNN architectures.",
+        "keras_layer_name": "input_layer",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "resizing",
+        "type": "Resizing(64, 64)",
+        "output_shape": "(None, 64, 64, 3)",
+        "formula": "0",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "Downsamples spatial resolution before flattening so the dense layer stays tractable and less prone to pixel-level memorization.",
+        "keras_layer_name": "resizing",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "flatten",
+        "type": "Flatten",
+        "output_shape": "(None, 12288)",
+        "formula": "0",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "Converts 2D image grid into a 12,288-element vector.",
+        "keras_layer_name": "flatten",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "dense_hidden",
+        "type": "Dense(128, ReLU)",
+        "output_shape": "(None, 128)",
+        "formula": "12288 * 128 + 128",
+        "hand_total": 1572992,
+        "hand_trainable": 1572992,
+        "hand_non_trainable": 0,
+        "justification": "128 ReLU units introduce non-linear feature combinations without vanishing positive gradients.",
+        "keras_layer_name": "dense",
+        "keras_total": 1572992,
+        "matches_keras": true
+      },
+      {
+        "layer": "dropout",
+        "type": "Dropout(0.3)",
+        "output_shape": "(None, 128)",
+        "formula": "0",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "Randomly zeroes 30% of hidden activations during training to prevent co-adaptation on the 1.57M dense weights.",
+        "keras_layer_name": "dropout",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "dense_out",
+        "type": "Dense(4, Softmax)",
+        "output_shape": "(None, 4)",
+        "formula": "128 * 4 + 4",
+        "hand_total": 516,
+        "hand_trainable": 516,
+        "hand_non_trainable": 0,
+        "justification": "4-class Softmax head trained with Categorical Cross-Entropy for multi-class retinal triage.",
+        "keras_layer_name": "dense_1",
+        "keras_total": 516,
+        "matches_keras": true
+      }
+    ],
+    "hand_total_params": 1573508,
+    "hand_trainable_params": 1573508,
+    "hand_non_trainable_params": 0,
+    "keras_total_params": 1573508,
+    "keras_trainable_params": 1573508,
+    "keras_non_trainable_params": 0,
+    "verified_match": true
+  },
+  {
+    "model_key": "simple_cnn",
+    "display_name": "Model A: Custom SimpleCNN (filters=[32, 64, 128])",
+    "input_shape": [
+      224,
+      224,
+      3
+    ],
+    "layers": [
+      {
+        "layer": "conv2d_1",
+        "type": "Conv2D(32, 3x3, same, ReLU)",
+        "output_shape": "(None, 224, 224, 32)",
+        "formula": "(3 * 3 * 3 + 1) * 32",
+        "hand_total": 896,
+        "hand_trainable": 896,
+        "hand_non_trainable": 0,
+        "justification": "3x3 kernels with 'same' padding preserve retinal boundary geometry while capturing local layer edges and speckle textures; ReLU avoids saturation.",
+        "keras_layer_name": "conv2d",
+        "keras_total": 896,
+        "matches_keras": true
+      },
+      {
+        "layer": "max_pooling2d_1",
+        "type": "MaxPooling2D(2x2)",
+        "output_shape": "(None, 112, 112, 32)",
+        "formula": "0",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "Halves spatial dimensions (224->112) to expand receptive field and provide local translation invariance.",
+        "keras_layer_name": "max_pooling2d",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "conv2d_2",
+        "type": "Conv2D(64, 3x3, same, ReLU)",
+        "output_shape": "(None, 112, 112, 64)",
+        "formula": "(3 * 3 * 32 + 1) * 64",
+        "hand_total": 18496,
+        "hand_trainable": 18496,
+        "hand_non_trainable": 0,
+        "justification": "Doubling filters to 64 compensates for spatial downsampling and detects mid-level retinal layer deformations and fluid pockets.",
+        "keras_layer_name": "conv2d_1",
+        "keras_total": 18496,
+        "matches_keras": true
+      },
+      {
+        "layer": "max_pooling2d_2",
+        "type": "MaxPooling2D(2x2)",
+        "output_shape": "(None, 56, 56, 64)",
+        "formula": "0",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "Reduces feature map to 56x56 while retaining strongest pathological responses (hyper-reflective drusen / subretinal fluid).",
+        "keras_layer_name": "max_pooling2d_1",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "conv2d_3",
+        "type": "Conv2D(128, 3x3, same, ReLU)",
+        "output_shape": "(None, 56, 56, 128)",
+        "formula": "(3 * 3 * 64 + 1) * 128",
+        "hand_total": 73856,
+        "hand_trainable": 73856,
+        "hand_non_trainable": 0,
+        "justification": "128 filters extract higher-level structural patterns distinguishing CNV neovascular membranes from DME cystoid spaces and Drusen bumps.",
+        "keras_layer_name": "conv2d_2",
+        "keras_total": 73856,
+        "matches_keras": true
+      },
+      {
+        "layer": "max_pooling2d_3",
+        "type": "MaxPooling2D(2x2)",
+        "output_shape": "(None, 28, 28, 128)",
+        "formula": "0",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "Compresses spatial map to 28x28 prior to global aggregation.",
+        "keras_layer_name": "max_pooling2d_2",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "global_average_pooling2d",
+        "type": "GlobalAveragePooling2D",
+        "output_shape": "(None, 128)",
+        "formula": "0",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "Aggregates each 28x28 map into 1 mean descriptor (128 values instead of 100,352 via Flatten), slashing parameters and overfitting.",
+        "keras_layer_name": "global_average_pooling2d",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "dense_1",
+        "type": "Dense(128, ReLU)",
+        "output_shape": "(None, 128)",
+        "formula": "128 * 128 + 128",
+        "hand_total": 16512,
+        "hand_trainable": 16512,
+        "hand_non_trainable": 0,
+        "justification": "128-unit ReLU bottleneck combines global convolutional descriptors into discriminative class embeddings.",
+        "keras_layer_name": "dense",
+        "keras_total": 16512,
+        "matches_keras": true
+      },
+      {
+        "layer": "dropout",
+        "type": "Dropout(0.3)",
+        "output_shape": "(None, 128)",
+        "formula": "0",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "Dropout (p=0.3) combined with EarlyStopping on val_loss regularizes the classifier head against overfitting majority CNV/NORMAL scans.",
+        "keras_layer_name": "dropout",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "dense_2",
+        "type": "Dense(4, Softmax)",
+        "output_shape": "(None, 4)",
+        "formula": "128 * 4 + 4",
+        "hand_total": 516,
+        "hand_trainable": 516,
+        "hand_non_trainable": 0,
+        "justification": "4-unit Softmax output with Categorical Cross-Entropy matches mutually exclusive one-hot OCT labels.",
+        "keras_layer_name": "dense_1",
+        "keras_total": 516,
+        "matches_keras": true
+      }
+    ],
+    "hand_total_params": 110276,
+    "hand_trainable_params": 110276,
+    "hand_non_trainable_params": 0,
+    "keras_total_params": 110276,
+    "keras_trainable_params": 110276,
+    "keras_non_trainable_params": 0,
+    "verified_match": true
+  },
+  {
+    "model_key": "resnet50_frozen",
+    "display_name": "Model B: Frozen Pretrained ResNet-50 + Custom Head",
+    "input_shape": [
+      224,
+      224,
+      3
+    ],
+    "layers": [
+      {
+        "layer": "input",
+        "type": "InputLayer",
+        "output_shape": "(None, 224, 224, 3)",
+        "formula": "0",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "224x224x3 input scaled with ResNet-50 caffe zero-centered BGR preprocessing to match ImageNet pretraining statistics.",
+        "keras_layer_name": "input_layer_1",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "resnet50",
+        "type": "ResNet50(include_top=False, trainable=False)",
+        "output_shape": "(None, 7, 7, 2048)",
+        "formula": "Pretrained 50-layer residual backbone (all 175 layers frozen)",
+        "hand_total": 23587712,
+        "hand_trainable": 0,
+        "hand_non_trainable": 23587712,
+        "justification": "Reuses generic ImageNet edge/texture/shape filters with training=False so BatchNorm running statistics stay stable while the new head warms up.",
+        "keras_layer_name": "resnet50",
+        "keras_total": 23587712,
+        "matches_keras": true
+      },
+      {
+        "layer": "global_average_pooling2d",
+        "type": "GlobalAveragePooling2D",
+        "output_shape": "(None, 2048)",
+        "formula": "0",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "Pools 7x7x2048 spatial maps into a 2048-D feature vector, avoiding a 100,352-input Flatten explosion.",
+        "keras_layer_name": "global_average_pooling2d",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "dense_head",
+        "type": "Dense(256, ReLU)",
+        "output_shape": "(None, 256)",
+        "formula": "2048 * 256 + 256",
+        "hand_total": 524544,
+        "hand_trainable": 524544,
+        "hand_non_trainable": 0,
+        "justification": "256 ReLU units project generic 2048-D ImageNet features into a domain-specific retinal triage subspace.",
+        "keras_layer_name": "dense",
+        "keras_total": 524544,
+        "matches_keras": true
+      },
+      {
+        "layer": "dropout",
+        "type": "Dropout(0.3)",
+        "output_shape": "(None, 256)",
+        "formula": "0",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "Dropout (0.3) + EarlyStopping regularizes the 524,544-parameter projection layer.",
+        "keras_layer_name": "dropout",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "dense_out",
+        "type": "Dense(4, Softmax)",
+        "output_shape": "(None, 4)",
+        "formula": "256 * 4 + 4",
+        "hand_total": 1028,
+        "hand_trainable": 1028,
+        "hand_non_trainable": 0,
+        "justification": "4-unit float32 Softmax output trained with class-weighted Categorical Cross-Entropy.",
+        "keras_layer_name": "dense_1",
+        "keras_total": 1028,
+        "matches_keras": true
+      }
+    ],
+    "hand_total_params": 24113284,
+    "hand_trainable_params": 525572,
+    "hand_non_trainable_params": 23587712,
+    "keras_total_params": 24113284,
+    "keras_trainable_params": 525572,
+    "keras_non_trainable_params": 23587712,
+    "verified_match": true
+  },
+  {
+    "model_key": "resnet50_finetune_block5",
+    "display_name": "Model C: Fine-Tuned ResNet-50 (conv5_block3 Unfrozen, unfreeze_layers=10)",
+    "input_shape": [
+      224,
+      224,
+      3
+    ],
+    "conv5_block3_breakdown": [
+      {
+        "sublayer": "conv5_block3_1_conv (1x1)",
+        "formula": "(1*1*2048 + 1)*512",
+        "total": 1049088,
+        "trainable": 1049088
+      },
+      {
+        "sublayer": "conv5_block3_1_bn",
+        "formula": "4*512 (2*512 trainable)",
+        "total": 2048,
+        "trainable": 1024
+      },
+      {
+        "sublayer": "conv5_block3_2_conv (3x3)",
+        "formula": "(3*3*512 + 1)*512",
+        "total": 2359808,
+        "trainable": 2359808
+      },
+      {
+        "sublayer": "conv5_block3_2_bn",
+        "formula": "4*512 (2*512 trainable)",
+        "total": 2048,
+        "trainable": 1024
+      },
+      {
+        "sublayer": "conv5_block3_3_conv (1x1)",
+        "formula": "(1*1*512 + 1)*2048",
+        "total": 1050624,
+        "trainable": 1050624
+      },
+      {
+        "sublayer": "conv5_block3_3_bn",
+        "formula": "4*2048 (2*2048 trainable)",
+        "total": 8192,
+        "trainable": 4096
+      }
+    ],
+    "layers": [
+      {
+        "layer": "input",
+        "type": "InputLayer",
+        "output_shape": "(None, 224, 224, 3)",
+        "formula": "0",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "224x224x3 ResNet-50 preprocessed OCT tensor.",
+        "keras_layer_name": "input_layer_1",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "resnet50 (conv1..conv5_block2 frozen + conv5_block3 unfrozen)",
+        "type": "ResNet50(unfreeze_layers=10)",
+        "output_shape": "(None, 7, 7, 2048)",
+        "formula": "Frozen [conv1..conv5_block2]=19,115,904 + Unfrozen conv5_block3=[(1*1*2048+1)*512 + 4*512 + (3*3*512+1)*512 + 4*512 + (1*1*512+1)*2048 + 4*2048]",
+        "hand_total": 23587712,
+        "hand_trainable": 4465664,
+        "hand_non_trainable": 19122048,
+        "justification": "Unfreezes only the final residual bottleneck (conv5_block3) with a small learning rate (5e-5) to adapt high-level semantic filters to grayscale OCT speckle textures while preserving low-level edge detectors.",
+        "keras_layer_name": "resnet50",
+        "keras_total": 23587712,
+        "matches_keras": true
+      },
+      {
+        "layer": "global_average_pooling2d",
+        "type": "GlobalAveragePooling2D",
+        "output_shape": "(None, 2048)",
+        "formula": "0",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "Spatial average pooling over 7x7 feature maps.",
+        "keras_layer_name": "global_average_pooling2d",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "dense_head",
+        "type": "Dense(256, ReLU)",
+        "output_shape": "(None, 256)",
+        "formula": "2048 * 256 + 256",
+        "hand_total": 524544,
+        "hand_trainable": 524544,
+        "hand_non_trainable": 0,
+        "justification": "256-unit ReLU classification head co-adapted with conv5_block3.",
+        "keras_layer_name": "dense",
+        "keras_total": 524544,
+        "matches_keras": true
+      },
+      {
+        "layer": "dropout",
+        "type": "Dropout(0.3)",
+        "output_shape": "(None, 256)",
+        "formula": "0",
+        "hand_total": 0,
+        "hand_trainable": 0,
+        "hand_non_trainable": 0,
+        "justification": "Dropout (0.3) + EarlyStopping prevents overfitting the 4.99M trainable weights.",
+        "keras_layer_name": "dropout",
+        "keras_total": 0,
+        "matches_keras": true
+      },
+      {
+        "layer": "dense_out",
+        "type": "Dense(4, Softmax)",
+        "output_shape": "(None, 4)",
+        "formula": "256 * 4 + 4",
+        "hand_total": 1028,
+        "hand_trainable": 1028,
+        "hand_non_trainable": 0,
+        "justification": "4-class Softmax output layer with Categorical Cross-Entropy loss.",
+        "keras_layer_name": "dense_1",
+        "keras_total": 1028,
+        "matches_keras": true
+      }
+    ],
+    "hand_total_params": 24113284,
+    "hand_trainable_params": 4991236,
+    "hand_non_trainable_params": 19122048,
+    "keras_total_params": 24113284,
+    "keras_trainable_params": 4991236,
+    "keras_non_trainable_params": 19122048,
+    "verified_match": true
+  }
+]
