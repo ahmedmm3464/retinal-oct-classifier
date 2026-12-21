@@ -12,3 +12,8 @@ data/*
 
 .DS_Store
 Thumbs.db
+.pytest_cache/
+.vscode/
+final Models/
+colab_code_bundle.zip
+models/resnet50_*.keras

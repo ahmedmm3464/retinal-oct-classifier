@@ -1,0 +1,20 @@
+{
+  "run_id": "706d128de417",
+  "experiment_name": "logistic_regression_baseline",
+  "model_name": "logistic_regression",
+  "seed": 42,
+  "image_size": [
+    64,
+    64
+  ],
+  "mode": "rescale",
+  "class_names": [
+    "CNV",
+    "DME",
+    "DRUSEN",
+    "NORMAL"
+  ],
+  "parameter_count": 49156,
+  "validation_macro_f1": 0.3959805738366357,
+  "validation_accuracy": 0.5266910102590854
+}
