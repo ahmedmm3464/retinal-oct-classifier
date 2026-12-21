@@ -10,7 +10,7 @@ dataset:
     colab: /content/data/raw
 
   image_dir:
-    local: 'A:\SWE\OCT2017'
+    local: "data/raw/OCT2017"
     colab: "/content/OCT2017 " # Put your own colab path 
 
   active_environment: local  # local or colab

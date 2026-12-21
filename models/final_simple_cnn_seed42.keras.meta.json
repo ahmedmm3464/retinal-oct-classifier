@@ -1,0 +1,20 @@
+{
+  "run_id": "bbadb2e77712",
+  "experiment_name": "final_simple_cnn_3seeds_seed42",
+  "model_name": "simple_cnn",
+  "seed": 42,
+  "image_size": [
+    224,
+    224
+  ],
+  "mode": "rescale",
+  "class_names": [
+    "CNV",
+    "DME",
+    "DRUSEN",
+    "NORMAL"
+  ],
+  "parameter_count": 110276,
+  "validation_macro_f1": 0.9043406303073435,
+  "validation_accuracy": 0.9267083985393845
+}

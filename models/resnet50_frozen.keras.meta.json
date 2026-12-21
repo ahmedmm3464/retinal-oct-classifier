@@ -1,0 +1,20 @@
+{
+  "run_id": "2aa3194d70d2",
+  "experiment_name": "ablation_04_resnet50_frozen",
+  "model_name": "ResNet50",
+  "seed": 42,
+  "image_size": [
+    224,
+    224
+  ],
+  "mode": "resnet50",
+  "class_names": [
+    "CNV",
+    "DME",
+    "DRUSEN",
+    "NORMAL"
+  ],
+  "parameter_count": 24113284,
+  "validation_macro_f1": 0.8177158328392851,
+  "validation_accuracy": 0.8671535385150408
+}

@@ -5,9 +5,13 @@ class_names: [CNV, DME, DRUSEN, NORMAL]
 
 dataset:
   kaggle_id: paultimothymooney/kermany2018
+  raw_dir: data/raw
+  image_dir: "data/raw/OCT2017"
+  image_dir_colab: "/content/OCT2017 "
+  environment: local
   environments:
     local:
-      image_dir: 'A:\SWE\OCT2017'
+      image_dir: "data/raw/OCT2017"
     colab:
       image_dir: "/content/OCT2017 " # Note : this is my Colab dir you can change it to your own path .
   active_environment: local # You can change it to your own path if you want to run it on colab , make sure to change the active_environment to colab if you want to run it on colab
@@ -19,6 +23,10 @@ split:
   val_folds: 3
   test_folds: 3
   splits_csv: data/splits.csv
+
+preprocessing:
+  image_size: [224, 224, 3]
+  mode: rescale
 
 data:
   image_size: 224

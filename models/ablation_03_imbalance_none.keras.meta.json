@@ -1,0 +1,20 @@
+{
+  "run_id": "81092f5f45a8",
+  "experiment_name": "ablation_03_imbalance_none",
+  "model_name": "simple_cnn",
+  "seed": 42,
+  "image_size": [
+    224,
+    224
+  ],
+  "mode": "rescale",
+  "class_names": [
+    "CNV",
+    "DME",
+    "DRUSEN",
+    "NORMAL"
+  ],
+  "parameter_count": 110276,
+  "validation_macro_f1": 0.9125473071429313,
+  "validation_accuracy": 0.9348808902799514
+}

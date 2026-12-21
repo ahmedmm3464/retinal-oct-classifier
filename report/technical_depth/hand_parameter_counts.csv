@@ -1,0 +1,31 @@
+model,keras_layer_name,type,output_shape,formula,hand_total,keras_total,matches_keras,justification
+logistic_regression,flatten,Flatten,"(None, 12288)",0 (reshapes spatial tensor only),0,0,True,Flattens downscaled 3-channel OCT intensities into a 1D feature vector for linear classification.
+logistic_regression,dense,Dense (Softmax + L2=1e-4),"(None, 4)",12288 * 4 + 4,49156,49156,True,4-unit Softmax output paired with Categorical Cross-Entropy produces calibrated probabilities across the 4 mutually exclusive retinal classes.
+mlp,input_layer,InputLayer,"(None, 224, 224, 3)",0,0,0,True,Unified 224x224x3 input interface shared with all CNN architectures.
+mlp,resizing,"Resizing(64, 64)","(None, 64, 64, 3)",0,0,0,True,Downsamples spatial resolution before flattening so the dense layer stays tractable and less prone to pixel-level memorization.
+mlp,flatten,Flatten,"(None, 12288)",0,0,0,True,"Converts 2D image grid into a 12,288-element vector."
+mlp,dense,"Dense(128, ReLU)","(None, 128)",12288 * 128 + 128,1572992,1572992,True,128 ReLU units introduce non-linear feature combinations without vanishing positive gradients.
+mlp,dropout,Dropout(0.3),"(None, 128)",0,0,0,True,Randomly zeroes 30% of hidden activations during training to prevent co-adaptation on the 1.57M dense weights.
+mlp,dense_1,"Dense(4, Softmax)","(None, 4)",128 * 4 + 4,516,516,True,4-class Softmax head trained with Categorical Cross-Entropy for multi-class retinal triage.
+simple_cnn,conv2d,"Conv2D(32, 3x3, same, ReLU)","(None, 224, 224, 32)",(3 * 3 * 3 + 1) * 32,896,896,True,3x3 kernels with 'same' padding preserve retinal boundary geometry while capturing local layer edges and speckle textures; ReLU avoids saturation.
+simple_cnn,max_pooling2d,MaxPooling2D(2x2),"(None, 112, 112, 32)",0,0,0,True,Halves spatial dimensions (224->112) to expand receptive field and provide local translation invariance.
+simple_cnn,conv2d_1,"Conv2D(64, 3x3, same, ReLU)","(None, 112, 112, 64)",(3 * 3 * 32 + 1) * 64,18496,18496,True,Doubling filters to 64 compensates for spatial downsampling and detects mid-level retinal layer deformations and fluid pockets.
+simple_cnn,max_pooling2d_1,MaxPooling2D(2x2),"(None, 56, 56, 64)",0,0,0,True,Reduces feature map to 56x56 while retaining strongest pathological responses (hyper-reflective drusen / subretinal fluid).
+simple_cnn,conv2d_2,"Conv2D(128, 3x3, same, ReLU)","(None, 56, 56, 128)",(3 * 3 * 64 + 1) * 128,73856,73856,True,128 filters extract higher-level structural patterns distinguishing CNV neovascular membranes from DME cystoid spaces and Drusen bumps.
+simple_cnn,max_pooling2d_2,MaxPooling2D(2x2),"(None, 28, 28, 128)",0,0,0,True,Compresses spatial map to 28x28 prior to global aggregation.
+simple_cnn,global_average_pooling2d,GlobalAveragePooling2D,"(None, 128)",0,0,0,True,"Aggregates each 28x28 map into 1 mean descriptor (128 values instead of 100,352 via Flatten), slashing parameters and overfitting."
+simple_cnn,dense,"Dense(128, ReLU)","(None, 128)",128 * 128 + 128,16512,16512,True,128-unit ReLU bottleneck combines global convolutional descriptors into discriminative class embeddings.
+simple_cnn,dropout,Dropout(0.3),"(None, 128)",0,0,0,True,Dropout (p=0.3) combined with EarlyStopping on val_loss regularizes the classifier head against overfitting majority CNV/NORMAL scans.
+simple_cnn,dense_1,"Dense(4, Softmax)","(None, 4)",128 * 4 + 4,516,516,True,4-unit Softmax output with Categorical Cross-Entropy matches mutually exclusive one-hot OCT labels.
+resnet50_frozen,input_layer_1,InputLayer,"(None, 224, 224, 3)",0,0,0,True,224x224x3 input scaled with ResNet-50 caffe zero-centered BGR preprocessing to match ImageNet pretraining statistics.
+resnet50_frozen,resnet50,"ResNet50(include_top=False, trainable=False)","(None, 7, 7, 2048)",Pretrained 50-layer residual backbone (all 175 layers frozen),23587712,23587712,True,Reuses generic ImageNet edge/texture/shape filters with training=False so BatchNorm running statistics stay stable while the new head warms up.
+resnet50_frozen,global_average_pooling2d,GlobalAveragePooling2D,"(None, 2048)",0,0,0,True,"Pools 7x7x2048 spatial maps into a 2048-D feature vector, avoiding a 100,352-input Flatten explosion."
+resnet50_frozen,dense,"Dense(256, ReLU)","(None, 256)",2048 * 256 + 256,524544,524544,True,256 ReLU units project generic 2048-D ImageNet features into a domain-specific retinal triage subspace.
+resnet50_frozen,dropout,Dropout(0.3),"(None, 256)",0,0,0,True,"Dropout (0.3) + EarlyStopping regularizes the 524,544-parameter projection layer."
+resnet50_frozen,dense_1,"Dense(4, Softmax)","(None, 4)",256 * 4 + 4,1028,1028,True,4-unit float32 Softmax output trained with class-weighted Categorical Cross-Entropy.
+resnet50_finetune_block5,input_layer_1,InputLayer,"(None, 224, 224, 3)",0,0,0,True,224x224x3 ResNet-50 preprocessed OCT tensor.
+resnet50_finetune_block5,resnet50,ResNet50(unfreeze_layers=10),"(None, 7, 7, 2048)","Frozen [conv1..conv5_block2]=19,115,904 + Unfrozen conv5_block3=[(1*1*2048+1)*512 + 4*512 + (3*3*512+1)*512 + 4*512 + (1*1*512+1)*2048 + 4*2048]",23587712,23587712,True,Unfreezes only the final residual bottleneck (conv5_block3) with a small learning rate (5e-5) to adapt high-level semantic filters to grayscale OCT speckle textures while preserving low-level edge detectors.
+resnet50_finetune_block5,global_average_pooling2d,GlobalAveragePooling2D,"(None, 2048)",0,0,0,True,Spatial average pooling over 7x7 feature maps.
+resnet50_finetune_block5,dense,"Dense(256, ReLU)","(None, 256)",2048 * 256 + 256,524544,524544,True,256-unit ReLU classification head co-adapted with conv5_block3.
+resnet50_finetune_block5,dropout,Dropout(0.3),"(None, 256)",0,0,0,True,Dropout (0.3) + EarlyStopping prevents overfitting the 4.99M trainable weights.
+resnet50_finetune_block5,dense_1,"Dense(4, Softmax)","(None, 4)",256 * 4 + 4,1028,1028,True,4-class Softmax output layer with Categorical Cross-Entropy loss.

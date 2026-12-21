@@ -1,0 +1,40 @@
+# Manifest for one-command held-out test set evaluation via src/evaluate.py:
+#   python -m src.evaluate --models-config configs/test_evaluation_models.yaml --image-dir data/raw/OCT2017
+# Note: majority_baseline is automatically included by configs/eval_deploy.yaml (include_majority_baseline: true).
+
+models:
+  - name: logistic_regression_baseline
+    path: models/logistic_regression_baseline.keras
+    image_size: [64, 64]
+    mode: rescale
+    class_names: [CNV, DME, DRUSEN, NORMAL]
+
+  - name: model_a_simple_cnn_seed42
+    path: models/final_simple_cnn_seed42.keras
+    image_size: [224, 224]
+    mode: rescale
+    class_names: [CNV, DME, DRUSEN, NORMAL]
+
+  - name: model_a_simple_cnn_seed43
+    path: models/final_simple_cnn_seed43.keras
+    image_size: [224, 224]
+    mode: rescale
+    class_names: [CNV, DME, DRUSEN, NORMAL]
+
+  - name: model_a_simple_cnn_seed44
+    path: models/final_simple_cnn_seed44.keras
+    image_size: [224, 224]
+    mode: rescale
+    class_names: [CNV, DME, DRUSEN, NORMAL]
+
+  - name: model_b_resnet50_frozen
+    path: models/resnet50_frozen.keras
+    image_size: [224, 224]
+    mode: resnet50
+    class_names: [CNV, DME, DRUSEN, NORMAL]
+
+  - name: model_c_resnet50_finetune_block5
+    path: models/resnet50_finetune_block5.keras
+    image_size: [224, 224]
+    mode: resnet50
+    class_names: [CNV, DME, DRUSEN, NORMAL]
