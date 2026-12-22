@@ -1,0 +1,65 @@
+{
+  "accuracy": 0.41001564945226915,
+  "balanced_accuracy": 0.25,
+  "macro_f1": 0.1453940066592675,
+  "macro_recall": 0.25,
+  "macro_roc_auc": null,
+  "per_class": {
+    "CNV": {
+      "precision": 0.41001564945226915,
+      "recall": 1.0,
+      "f1-score": 0.58157602663707,
+      "support": 4716.0
+    },
+    "DME": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 1668.0
+    },
+    "DRUSEN": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 1175.0
+    },
+    "NORMAL": {
+      "precision": 0.0,
+      "recall": 0.0,
+      "f1-score": 0.0,
+      "support": 3943.0
+    }
+  },
+  "per_class_roc_auc": {
+    "CNV": null,
+    "DME": null,
+    "DRUSEN": null,
+    "NORMAL": null
+  },
+  "confusion_matrix": [
+    [
+      4716,
+      0,
+      0,
+      0
+    ],
+    [
+      1668,
+      0,
+      0,
+      0
+    ],
+    [
+      1175,
+      0,
+      0,
+      0
+    ],
+    [
+      3943,
+      0,
+      0,
+      0
+    ]
+  ]
+}
