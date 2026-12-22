@@ -1,0 +1,21 @@
+true_label,pred_label,confidence,probabilities,filepath
+CNV,DME,0.999999,"{""CNV"": 1e-06, ""DME"": 0.999999, ""DRUSEN"": 0.0, ""NORMAL"": 0.0}",train/CNV/CNV-4952759-147.jpeg
+CNV,DME,0.999994,"{""CNV"": 5e-06, ""DME"": 0.999994, ""DRUSEN"": 1e-06, ""NORMAL"": 0.0}",train/CNV/CNV-4952759-152.jpeg
+CNV,DME,0.999987,"{""CNV"": 6e-06, ""DME"": 0.999987, ""DRUSEN"": 7e-06, ""NORMAL"": 0.0}",train/CNV/CNV-4952759-279.jpeg
+CNV,DME,0.999985,"{""CNV"": 1.5e-05, ""DME"": 0.999985, ""DRUSEN"": 0.0, ""NORMAL"": 0.0}",train/CNV/CNV-4952759-119.jpeg
+CNV,DME,0.999974,"{""CNV"": 2.4e-05, ""DME"": 0.999974, ""DRUSEN"": 0.0, ""NORMAL"": 2e-06}",train/CNV/CNV-4952759-240.jpeg
+CNV,DME,0.999968,"{""CNV"": 1.3e-05, ""DME"": 0.999968, ""DRUSEN"": 1.8e-05, ""NORMAL"": 1e-06}",train/CNV/CNV-4952759-20.jpeg
+CNV,DME,0.99996,"{""CNV"": 3.9e-05, ""DME"": 0.99996, ""DRUSEN"": 1e-06, ""NORMAL"": 0.0}",train/CNV/CNV-4952759-55.jpeg
+DRUSEN,CNV,0.99994,"{""CNV"": 0.99994, ""DME"": 2e-06, ""DRUSEN"": 5.8e-05, ""NORMAL"": 0.0}",train/DRUSEN/DRUSEN-8023853-33.jpeg
+CNV,DME,0.999938,"{""CNV"": 6e-05, ""DME"": 0.999938, ""DRUSEN"": 2e-06, ""NORMAL"": 0.0}",train/CNV/CNV-4952759-242.jpeg
+CNV,DME,0.999933,"{""CNV"": 3e-05, ""DME"": 0.999933, ""DRUSEN"": 3.5e-05, ""NORMAL"": 3e-06}",train/CNV/CNV-4952759-207.jpeg
+CNV,DME,0.999918,"{""CNV"": 8.2e-05, ""DME"": 0.999918, ""DRUSEN"": 0.0, ""NORMAL"": 0.0}",train/CNV/CNV-4952759-165.jpeg
+CNV,DME,0.999918,"{""CNV"": 8.2e-05, ""DME"": 0.999918, ""DRUSEN"": 0.0, ""NORMAL"": 0.0}",train/CNV/CNV-4952759-320.jpeg
+CNV,DME,0.999906,"{""CNV"": 9.4e-05, ""DME"": 0.999906, ""DRUSEN"": 0.0, ""NORMAL"": 0.0}",train/CNV/CNV-4952759-282.jpeg
+CNV,DME,0.999899,"{""CNV"": 9.8e-05, ""DME"": 0.999899, ""DRUSEN"": 3e-06, ""NORMAL"": 0.0}",train/CNV/CNV-4952759-74.jpeg
+CNV,DME,0.99989,"{""CNV"": 0.00011, ""DME"": 0.99989, ""DRUSEN"": 1e-06, ""NORMAL"": 0.0}",train/CNV/CNV-4952759-136.jpeg
+CNV,DME,0.999847,"{""CNV"": 0.000144, ""DME"": 0.999847, ""DRUSEN"": 9e-06, ""NORMAL"": 0.0}",train/CNV/CNV-4952759-93.jpeg
+CNV,DME,0.999843,"{""CNV"": 0.00011, ""DME"": 0.999843, ""DRUSEN"": 3.2e-05, ""NORMAL"": 1.4e-05}",train/CNV/CNV-4952759-256.jpeg
+CNV,DME,0.999831,"{""CNV"": 0.000162, ""DME"": 0.999831, ""DRUSEN"": 7e-06, ""NORMAL"": 0.0}",train/CNV/CNV-4952759-253.jpeg
+CNV,DME,0.999818,"{""CNV"": 0.000158, ""DME"": 0.999818, ""DRUSEN"": 2.3e-05, ""NORMAL"": 1e-06}",train/CNV/CNV-4952759-213.jpeg
+CNV,DME,0.999813,"{""CNV"": 0.000176, ""DME"": 0.999813, ""DRUSEN"": 1e-05, ""NORMAL"": 1e-06}",train/CNV/CNV-4952759-10.jpeg

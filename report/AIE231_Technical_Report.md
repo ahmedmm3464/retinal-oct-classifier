@@ -154,8 +154,60 @@ Table 4 and Figure 8 summarize the progression from trivial and linear baselines
 
 *Figure 6: Diagnostic learning curves: (top-left) divergence/collapse at `lr=0.01`; (top-right) high-bias underfitting at `lr=0.0001`; (bottom-left) well-generalized `SimpleCNN` convergence (`val_loss = 0.2058 < train_loss = 0.2416` with Dropout); (bottom-right) mild overfitting gap in Frozen `ResNet-50` (`train_acc 90.3%` vs `val_acc 87.9%`).*
 
-### 6.2 Error Analysis and Proposed Fix *(Role 6 — Eslam Safwat)*
-*Section reserved for Role 6 (Evaluation & Deployment Engineer) to add the held-out test-set confusion matrix, ≥20-sample failure-category analysis, and concrete proposed fix.*
+### 6.2 Held-Out Test-Set Evaluation, Error Analysis, and Proposed Fix *(Role 6 — Eslam Safwat)*
+
+#### Held-Out Test-Set Benchmark (`N = 11,502`, Patient-Disjoint)
+After locking all architecture and hyperparameter decisions on the validation split, we evaluated all seven models once on the patient-disjoint held-out test set (`11,502` scans across `698` unseen patients: `4,716` CNV, `1,668` DME, `1,175` DRUSEN, `3,943` NORMAL) via `src/evaluate.py`. Table 5 consolidates all test metrics directly from `report/evaluation/comparison_table_all_models.csv` and `report/evaluation/comparison_metrics_all_models.json`.
+
+| Model | Test Acc | Bal. Acc | **Test Macro-F1** | Macro OvR ROC-AUC | CNV F1 | DME F1 | DRUSEN F1 | NORMAL F1 |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Baseline 1: `majority_baseline` | 0.4100 | 0.2500 | **0.1454** | N/A | 0.5816 | 0.0000 | 0.0000 | 0.0000 |
+| Baseline 2: `logistic_regression_baseline` | 0.5361 | 0.3992 | **0.3899** | 0.6721 | 0.6549 | 0.1320 | 0.1585 | 0.6140 |
+| Model B: `resnet50_frozen` | 0.8625 | 0.8175 | **0.8102** | 0.9616 | 0.9036 | 0.7958 | 0.6237 | 0.9176 |
+| Model C: `resnet50_finetune_block5` | 0.8869 | 0.8335 | **0.8380** | 0.9710 | 0.9203 | 0.8092 | 0.6864 | 0.9362 |
+| **Model A: `final_simple_cnn_seed42`** | **0.9026** | **0.8874** | **0.8749** | **0.9845** | **0.9174** | **0.8194** | **0.8122** | **0.9507** |
+| Model A: `final_simple_cnn_seed43` | 0.8967 | 0.8894 | **0.8679** | 0.9831 | 0.9135 | 0.8156 | 0.7949 | 0.9475 |
+| Model A: `final_simple_cnn_seed44` | 0.8996 | 0.8894 | **0.8703** | 0.9844 | 0.9255 | 0.8219 | 0.7952 | 0.9387 |
+| **Model A: 3-Seed `SimpleCNN` (Mean ± Std)** | **0.8996 ± 0.0030** | **0.8887 ± 0.0011** | **0.8710 ± 0.0036** | **0.9840 ± 0.0008** | **0.9188 ± 0.0061** | **0.8190 ± 0.0032** | **0.8008 ± 0.0099** | **0.9456 ± 0.0062** |
+
+*Table 5: Held-out test-set comparison across all seven evaluated models (`report/evaluation/comparison_table_all_models.csv`). Sample standard deviations (`ddof = 1`) are reported across seeds 42, 43, and 44.*
+
+The held-out test ranking confirms validation selection: the lightweight 3-block **Model A (`SimpleCNN`, `110,276` params)** achieves **`0.8710 ± 0.0036` Test Macro-F1** and **`0.9840 ± 0.0008` Macro OvR ROC-AUC**, outperforming fine-tuned **Model C (`ResNet-50`, `24.1M` params)** by **+3.30 Macro-F1 points** (`0.8710` vs. `0.8380`). The largest advantage occurs on minority **`DRUSEN`**, where `SimpleCNN` (`seed42`) achieves `82.5%` recall (`0.8122` F1) versus `66.2%` recall (`0.6864` F1) for fine-tuned `ResNet-50` (see also `evaluation_resnet/resnet50_finetune_block5_confusion_matrix.png`).
+
+![Held-out test confusion matrix for final_simple_cnn_seed42.](evaluation/final_simple_cnn_seed42_confusion_matrix.png)
+
+*Figure 9: Held-out test-set confusion matrix for `final_simple_cnn_seed42` (`10,382` correct, `1,120` errors across `11,502` unseen patient scans).*
+
+![Held-out test multi-class ROC curves for final_simple_cnn_seed42.](evaluation/final_simple_cnn_seed42_roc_curves.png)
+
+*Figure 10: One-vs-Rest ROC curves for `final_simple_cnn_seed42` on the held-out test set (Macro AUC = `0.9845`; per-class AUC: `CNV 0.9859`, `DME 0.9763`, `DRUSEN 0.9820`, `NORMAL 0.9937`).*
+
+#### Structured Error Analysis (`≥20` Highest-Confidence Failures)
+Across the `11,502` held-out test scans, `final_simple_cnn_seed42` makes `1,120` errors (`9.74%` error rate). Extracting the **Top-20 highest-confidence misclassifications** (`report/evaluation/final_simple_cnn_seed42_errors.csv`, predicted confidence `0.9963–0.9999`) and inspecting the visual grid (`Figure 11`) alongside the full confusion matrix reveals four distinct failure categories:
+
+![Top-20 highest-confidence misclassified held-out test scans for final_simple_cnn_seed42.](evaluation/final_simple_cnn_seed42_error_grid.png)
+
+*Figure 11: Top-20 highest-confidence misclassified test samples for `final_simple_cnn_seed42` (`conf = 0.9963–0.9999`), showing true vs. predicted labels.*
+
+1. **Category 1 — `CNV ↔ DME` Exudative Fluid Overlap (`420 / 1,120` total errors = `37.5%`; `18 / 20` Top-20 errors):**
+   - `CNV → DME` (`346` errors, `30.9%`) and `DME → CNV` (`74` errors, `6.6%`) form the single largest error cluster. In the Top-20 highest-confidence errors, **`15 / 20` (`75%`) are `CNV → DME`** (`conf = 0.9966–0.9999`, with `14` originating from a single unseen patient `CNV-4952759-*` plus `CNV-4283050-1`) and **`3 / 20` (`15%`) are `DME → CNV`** (`DME-7585537-7/8`, `DME-8532717-1`, `conf = 0.9963–0.9996`).
+   - *Visual & Cross-Model Evidence:* In `Figure 11`, the misclassified `CNV → DME` scans visibly exhibit prominent dark intraretinal fluid cysts (cystoid macular pockets) alongside subretinal elevation—morphologically resembling classic DME—while the `DME → CNV` scans show pronounced dome-shaped foveal elevation with hyper-reflective subretinal thickening. Cross-referencing `report/evaluation_resnet/resnet50_finetune_block5_errors.csv` confirms that **patients `CNV-4952759` (`8/20` `CNV → DME`) and `DME-7585537` / `DME-8532717` (`4/20` `DME → CNV`)** also appear among fine-tuned ResNet-50's highest-confidence errors (`conf = 0.9999–1.0000`), indicating genuine co-occurring fluid morphology rather than an architecture-specific failure.
+   - *Preprocessing Artifacts Observed in `Figure 11`:* Several Top-20 scans (e.g., `CNV-4952759-207`, `CNV-4952759-284`) have wide horizontal aspect ratios that are vertically stretched when resized directly to square `224×224`, and multiple scans contain **white triangular scanner-alignment wedges** at the corners.
+2. **Category 2 — `CNV ↔ DRUSEN` Subretinal Elevation Confusion (`287 / 1,120` total errors = `25.6%`):**
+   - `CNV → DRUSEN` (`178` errors, `15.9%`) and `DRUSEN → CNV` (`109` errors, `9.7%`) reflect overlapping outer-retinal / RPE elevation. In fine-tuned `ResNet-50`'s Top-20 errors, `DRUSEN → CNV` accounts for `6 / 20` (`30%`, `5` from patient `DRUSEN-8023853-*`) plus `1 / 20` `CNV → DRUSEN`.
+3. **Category 3 — Clinically Critical Pathology → `NORMAL` False Negatives (`220 / 1,120` total errors = `19.6%`; `1 / 20` Top-20 errors):**
+   - `DME → NORMAL` (`113`, `10.1%`), `DRUSEN → NORMAL` (`79`, `7.1%`), and `CNV → NORMAL` (`28`, `2.5%` — a `0.59%` urgent-CNV miss rate). The single Top-20 miss (`DRUSEN-8115192-4`, `P(NORMAL) = 0.9971`, `P(DRUSEN) = 0.0013`) visually displays an almost smooth retinal contour with subtle focal drusen elevations that `GlobalAveragePooling2D` dilutes.
+4. **Category 4 — `NORMAL → Pathology` False Positives (`171 / 1,120` total errors = `15.3%`; `1 / 20` Top-20 errors):**
+   - `NORMAL → DME` (`96`, `8.6%`), `NORMAL → DRUSEN` (`60`, `5.4%`), and `NORMAL → CNV` (`15`, `1.3%`). The single Top-20 false positive (`NORMAL-5456083-1`, `P(CNV) = 0.9987`, `P(NORMAL) = 0.0000`) visibly exhibits a steeply tilted retina with prominent white corner padding wedges and vertical shadowing.
+5. **Residual — `DME ↔ DRUSEN` (`22 / 1,120` total errors = `2.0%`; `0 / 20` Top-20 errors):**
+   - The remaining `22` errors consist of `18` `DRUSEN → DME` (`1.6%`) and `4` `DME → DRUSEN` (`0.4%`), closing all `1,120 / 1,120` (`100.0%`) test-set misclassifications (`420 + 287 + 220 + 171 + 22 = 1,120`).
+
+#### Concrete Proposed Fixes
+1. **Scanner-Artifact Cropping & Aspect-Ratio-Preserving Padding:** Mask or crop white triangular alignment wedges and pad wide B-scans to square with black borders before resizing to `224×224`, eliminating both corner-wedge false positives (`NORMAL-5456083-1`) and aspect-ratio distortion on wide scans.
+2. **Probability Calibration & Safety-First Triage Thresholding:** Because all Top-20 errors occur at extreme overconfidence (`0.9963–0.9999`), apply label smoothing ($\epsilon = 0.05$) during training and post-hoc **temperature scaling** fitted on the validation set. For triage deployment, require a high confidence threshold to clear a scan as `NORMAL` (e.g., flag for specialist review whenever $P(\text{NORMAL}) < 0.85$), directly reducing clinically critical `DME/DRUSEN/CNV → NORMAL` false negatives.
+3. **Dual Global Pooling (`Max + Avg`) + Focal Loss ($\gamma = 2$):** Concatenating `GlobalMaxPooling2D` with `GlobalAveragePooling2D` preserves peak activations from localized drusen and fine subretinal fluid pockets (reducing `DRUSEN → NORMAL` and `CNV ↔ DME` misses), while focal loss down-weights easy scans and concentrates gradient updates on hard boundary patients.
+
+> *Academic Disclaimer:* All evaluation metrics and triage thresholds above are strictly for academic coursework (`AIE231`) and must not be used for clinical diagnosis without external multi-center validation and ophthalmologist oversight.
 
 ---
 
@@ -163,7 +215,16 @@ Table 4 and Figure 8 summarize the progression from trivial and linear baselines
 
 Our deployment layer (`src/predict.py` + `app/app.py`) enforces identical preprocessing between training and inference via `.keras.meta.json` sidecar files storing `image_size`, `mode`, and `class_names`:
 - **CLI Entry Point (`src/predict.py`):** Accepts any raw JPEG/PNG OCT scan, applies `src.data.preprocess_single_image`, and returns predicted class, confidence, calibrated class probabilities, inference latency (ms), and model disk size (MB).
-- **Measured Baseline Checkpoint Benchmark (Local CPU, `models/logistic_regression_baseline.keras`):** `49,156` parameters, **`0.60 MB`** on disk, mean single-image inference latency **`~3–5 ms`** (>200 scans/sec on CPU). Final `SimpleCNN` (`110,276` parameters, `~1.3 MB` on disk) is lightweight enough for edge/clinic CPU deployment without a GPU.
+- **Measured Checkpoint Disk Size & Inference Latency Benchmarks (`src/predict.py --benchmark`, 20 timed single-image runs after 3 warmup runs):**
+
+| Model Checkpoint | Params | Disk Size | Colab Tesla T4 GPU Latency (Mean ± Std) | T4 First-Run Warmup | Local CPU Latency *(Synthetic Input Only)* |
+|---|---:|---:|---:|---:|---:|
+| `logistic_regression_baseline.keras` | 49,156 | **0.58 MB** | — | — | — |
+| **`final_simple_cnn_seed42.keras`** | **110,276** | **1.31 MB** | **11.60 ± 1.09 ms/sample** (~86 scans/s) | 539.91 ms | 42.08 ± 4.51 ms/sample *(latency only, not accuracy)* |
+| `resnet50_frozen.keras` | 24,113,284 | **96.63 MB** | 238.86 ± 8.41 ms/sample (~4.2 scans/s) | 1,134.18 ms | — |
+| `resnet50_finetune_block5.keras` | 24,113,284 | **130.71 MB** | 300.25 ± 38.63 ms/sample (~3.3 scans/s) | 1,279.24 ms | — |
+
+  `final_simple_cnn_seed42.keras` is **100× smaller on disk** (`1.31 MB` vs. `130.71 MB`) and **25.9× faster on Tesla T4 GPU** (`11.60 ms` vs. `300.25 ms`) than `resnet50_finetune_block5.keras` while achieving **+3.69 higher Test Macro-F1** (`0.8749` vs. `0.8380`), making it practical for clinic/edge deployment even without a dedicated GPU.
 - **Interactive Streamlit Demo (`app/app.py`):** Allows clinicians or evaluators to upload unseen OCT scans, inspect per-class probability bars, view clinical triage urgency badges, and examine real failure cases live.
 - **Automated Quality & CI Bonus:** 46 `pytest` unit tests across `tests/` (verified via GitHub Actions `.github/workflows/tests.yml`) guard data leakage checks, hand parameter counts, `tf.GradientTape` updates, metric calculations, and checkpoint sidecar compatibility.
 
@@ -189,7 +250,7 @@ Our deployment layer (`src/predict.py` + `app/app.py`) enforces identical prepro
 | 5. Experimentation | Ahmed Elsayed | `24100483` | `experiments/runner.py`, `experiment_log.csv`, learning-curve plots in `experiments/plots/` | Systematic LR, batch-size, and optimizer sweeps |
 | 6. Evaluation & Deploy | Eslam Safwat | `24100503` | `src/evaluate.py`, `src/predict.py`, `app/app.py`, `configs/eval_deploy.yaml` | Confusion matrices, OvR ROC-AUC, ≥20-case error analysis, latency benchmark |
 
-*Table 5: Team role ownership, code deliverables, and neural-network experimental contributions.*
+*Table 6: Team role ownership, code deliverables, and neural-network experimental contributions.*
 
 ---
 
