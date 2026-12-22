@@ -136,16 +136,17 @@ python -m experiments.ablation_and_final_runner --suite all --environment colab 
 
 ### F. Single Command to Reproduce Final Model Training & Held-Out Test Evaluation
 ```bash
-python -m experiments.ablation_and_final_runner --suite final-3seeds --environment local --resume && python -m src.evaluate --models-config configs/test_evaluation_models.yaml --config configs/data.yaml --image-dir <OCT2017_DIR> --output-dir report/evaluation
+python -m experiments.ablation_and_final_runner --suite final-3seeds --environment local --resume && python -m src.evaluate --models-config configs/test_evaluation_models.yaml --data-config configs/data.yaml --output-dir report/evaluation
 ```
 
 ### G. Run Single-Image Inference, Latency Benchmark & Live Streamlit Demo
 ```bash
 # CLI single-image inference + latency & disk size benchmark
-python -m src.predict --model-path models/logistic_regression_baseline.keras --image data/raw/OCT2017/test/CNV/CNV-1016042-1.jpeg --benchmark
+python -m src.predict --model models/logistic_regression_baseline.keras --image data/raw/OCT2017/test/CNV/CNV-1016042-1.jpeg --benchmark
 
 # Launch interactive Streamlit live demo
 streamlit run app/app.py
+Live Link : https://retinal-oct-classifier-tc7rtkpirghquswep9yw9d.streamlit.app
 ```
 
 ---
