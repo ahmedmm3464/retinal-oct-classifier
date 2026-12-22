@@ -146,6 +146,7 @@ python -m src.predict --model models/logistic_regression_baseline.keras --image 
 
 # Launch interactive Streamlit live demo
 streamlit run app/app.py
+Live Link : https://retinal-oct-classifier-tc7rtkpirghquswep9yw9d.streamlit.app
 ```
 
 ---
